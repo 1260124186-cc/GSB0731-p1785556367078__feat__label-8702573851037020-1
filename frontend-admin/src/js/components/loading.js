@@ -29,7 +29,7 @@ class Loading {
       return this.fullscreenInstance;
     }
 
-    const id = `loading_${Date.now()}`;
+    const id = `loading_${Date.now()}_${Loading._seed = (Loading._seed || 0) + 1}`;
     
     // 确定目标元素
     let targetEl = null;

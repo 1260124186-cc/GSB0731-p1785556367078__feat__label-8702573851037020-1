@@ -92,7 +92,7 @@ class ExcelHandler {
         }
       }
     }
-    
+
     // 提取表头
     this.headers = data[headerIndex].map((header, index) => {
       return header || `列${index + 1}`;

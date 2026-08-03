@@ -154,7 +154,7 @@ Public Sub CreateTopItemsStats(ByRef wb As Workbook)
     
     ' 创建新工作表
     Set ws = wb.Sheets.Add(After:=wb.Sheets(wb.Sheets.Count))
-    ws.Name = "Top物品统计"
+    ws.Name = "物品分类统计"
     
     ' 创建字典统计
     Set dict = CreateObject("Scripting.Dictionary")

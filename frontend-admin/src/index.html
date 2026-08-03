@@ -90,6 +90,9 @@
       <!-- 数据预览 -->
       <section id="dataPreview" class="hidden"></section>
 
+      <!-- 来源文件管理（元信息标注） -->
+      <section id="fileMetaSection" class="hidden"></section>
+
       <!-- 统计卡片 -->
       <section class="stat-cards">
         <div class="stat-card">
@@ -133,6 +136,9 @@
                 <div class="el-tabs__item" data-tab="deptAmount">💰 部门金额</div>
                 <div class="el-tabs__item" data-tab="deptQuantity">📦 部门数量</div>
                 <div class="el-tabs__item" data-tab="category">📋 物品分类</div>
+                <div class="el-tabs__item" data-tab="multiBatch">🔀 多批次对比</div>
+                <div class="el-tabs__item" data-tab="budget">💡 预算提醒</div>
+                <div class="el-tabs__item" data-tab="anomalies">⚠️ 异常复核</div>
               </div>
             </div>
           </div>
@@ -275,6 +281,94 @@
                 </div>
               </div>
             </div>
+
+            <!-- 多批次对比面板 -->
+            <div class="el-tab-pane" id="pane-multiBatch">
+              <div class="section-card">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    各批次采购金额对比
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div class="chart-container chart-container--large" id="batchCompareBar"></div>
+                </div>
+              </div>
+              <div class="two-column mt-lg">
+                <div class="section-card">
+                  <div class="section-header">
+                    <div class="section-title">
+                      <span class="section-title__icon"></span>
+                      批次汇总（含环比）
+                    </div>
+                  </div>
+                  <div class="section-body">
+                    <div id="batchCompareTable"></div>
+                  </div>
+                </div>
+                <div class="section-card">
+                  <div class="section-header">
+                    <div class="section-title">
+                      <span class="section-title__icon"></span>
+                      部门 × 批次 金额矩阵
+                    </div>
+                  </div>
+                  <div class="section-body">
+                    <div id="batchMatrixTable"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 预算提醒面板 -->
+            <div class="el-tab-pane" id="pane-budget">
+              <div class="section-card">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    部门预算占用
+                  </div>
+                  <button type="button" class="el-button el-button--primary el-button--small" id="budgetSettingBtn">
+                    设置预算
+                  </button>
+                </div>
+                <div class="section-body">
+                  <div id="budgetHint" style="margin-bottom:12px;color:#909399;font-size:13px;"></div>
+                  <div class="chart-container chart-container--large" id="budgetBar"></div>
+                </div>
+              </div>
+              <div class="section-card mt-lg">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    预算占用明细
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div id="budgetTable"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 异常复核面板 -->
+            <div class="el-tab-pane" id="pane-anomalies">
+              <div class="section-card">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    异常检查结果
+                  </div>
+                  <button type="button" class="el-button el-button--small" id="exportAnomaliesBtn">
+                    导出异常CSV
+                  </button>
+                </div>
+                <div class="section-body">
+                  <div id="anomalySummary" style="margin-bottom:12px;color:#606266;font-size:13px;"></div>
+                  <div id="anomalyTable"></div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -404,6 +498,10 @@
   <script src="js/components/table.js"></script>
   <script src="js/modules/statistics.js"></script>
   <script src="js/modules/export.js"></script>
+  <script src="js/modules/dataset.js"></script>
+  <script src="js/modules/anomalies.js"></script>
+  <script src="js/modules/comparison.js"></script>
+  <script src="js/modules/plans.js"></script>
   <script src="js/app.js"></script>
 
   <!-- 系统说明函数 -->
