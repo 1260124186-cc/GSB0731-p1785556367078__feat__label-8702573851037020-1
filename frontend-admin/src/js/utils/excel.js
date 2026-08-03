@@ -19,30 +19,30 @@ class ExcelHandler {
   async readFile(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      
+
       reader.onload = (e) => {
         try {
           const data = new Uint8Array(e.target.result);
-          this.workbook = XLSX.read(data, { 
+          this.workbook = XLSX.read(data, {
             type: 'array',
             codepage: 65001,  // UTF-8
             raw: false
           });
-          
+
           // 获取第一个工作表
           const firstSheetName = this.workbook.SheetNames[0];
           const worksheet = this.workbook.Sheets[firstSheetName];
-          
+
           // 转换为JSON
-          this.rawData = XLSX.utils.sheet_to_json(worksheet, { 
+          this.rawData = XLSX.utils.sheet_to_json(worksheet, {
             header: 1,
             defval: '',
             blankrows: true
           });
-          
+
           // 清洗数据
           this.cleanedData = this.cleanData(this.rawData);
-          
+
           resolve({
             success: true,
             sheetNames: this.workbook.SheetNames,
@@ -59,14 +59,14 @@ class ExcelHandler {
           });
         }
       };
-      
+
       reader.onerror = () => {
         reject({
           success: false,
           error: '文件读取失败'
         });
       };
-      
+
       reader.readAsArrayBuffer(file);
     });
   }
@@ -78,7 +78,7 @@ class ExcelHandler {
    */
   cleanData(data) {
     if (!data || data.length === 0) return [];
-    
+
     // 找到表头行（第一个非空行）
     let headerIndex = 0;
     for (let i = 0; i < data.length; i++) {
@@ -92,12 +92,12 @@ class ExcelHandler {
         }
       }
     }
-    
+
     // 提取表头
     this.headers = data[headerIndex].map((header, index) => {
       return header || `列${index + 1}`;
     });
-    
+
     // 过滤数据行（移除空白行）
     const cleanedRows = [];
     for (let i = headerIndex + 1; i < data.length; i++) {
@@ -107,7 +107,7 @@ class ExcelHandler {
         cleanedRows.push(row);
       }
     }
-    
+
     return cleanedRows;
   }
 
@@ -138,9 +138,9 @@ class ExcelHandler {
    * @returns {number} 列索引，未找到返回-1
    */
   getColumnIndex(colName) {
-    return this.headers.findIndex(h => 
-      h === colName || 
-      h.includes(colName) || 
+    return this.headers.findIndex(h =>
+      h === colName ||
+      h.includes(colName) ||
       colName.includes(h)
     );
   }
@@ -155,24 +155,24 @@ class ExcelHandler {
   groupBy(groupCol, valueCol, operation = 'sum') {
     const groupIndex = this.getColumnIndex(groupCol);
     const valueIndex = this.getColumnIndex(valueCol);
-    
+
     if (groupIndex === -1) {
       console.error(`未找到分组列: ${groupCol}`);
       return {};
     }
-    
+
     const result = {};
-    
+
     for (const row of this.cleanedData) {
       const groupValue = String(row[groupIndex] || '').trim();
       if (!groupValue) continue;
-      
+
       let value = 0;
       if (valueIndex !== -1) {
         const cellValue = row[valueIndex];
         value = this.parseNumber(cellValue);
       }
-      
+
       if (!result[groupValue]) {
         result[groupValue] = {
           sum: 0,
@@ -180,12 +180,12 @@ class ExcelHandler {
           values: []
         };
       }
-      
+
       result[groupValue].sum += value;
       result[groupValue].count += 1;
       result[groupValue].values.push(value);
     }
-    
+
     // 根据操作类型返回结果
     const finalResult = {};
     for (const [key, data] of Object.entries(result)) {
@@ -203,7 +203,7 @@ class ExcelHandler {
           finalResult[key] = data;
       }
     }
-    
+
     return finalResult;
   }
 
@@ -231,17 +231,17 @@ class ExcelHandler {
   getSummary(valueCol) {
     const valueIndex = this.getColumnIndex(valueCol);
     if (valueIndex === -1) return null;
-    
+
     const values = this.cleanedData
       .map(row => this.parseNumber(row[valueIndex]))
       .filter(v => v !== 0);
-    
+
     if (values.length === 0) {
       return { sum: 0, avg: 0, min: 0, max: 0, count: 0 };
     }
-    
+
     const sum = values.reduce((a, b) => a + b, 0);
-    
+
     return {
       sum: sum,
       avg: sum / values.length,
@@ -261,20 +261,20 @@ class ExcelHandler {
   exportToExcel(data, headers, filename = '统计结果.xlsx', sheetName = '统计结果') {
     // 创建工作簿
     const wb = XLSX.utils.book_new();
-    
+
     // 准备数据（添加表头）
     const exportData = [headers, ...data];
-    
+
     // 创建工作表
     const ws = XLSX.utils.aoa_to_sheet(exportData);
-    
+
     // 设置列宽
     const colWidths = headers.map(h => ({ wch: Math.max(h.length * 2, 12) }));
     ws['!cols'] = colWidths;
-    
+
     // 添加到工作簿
     XLSX.utils.book_append_sheet(wb, ws, sheetName);
-    
+
     // 下载文件
     XLSX.writeFile(wb, filename);
   }
@@ -286,19 +286,19 @@ class ExcelHandler {
    */
   exportMultipleSheets(sheets, filename = '统计结果.xlsx') {
     const wb = XLSX.utils.book_new();
-    
+
     for (const sheet of sheets) {
       const { name, headers, data } = sheet;
       const exportData = [headers, ...data];
       const ws = XLSX.utils.aoa_to_sheet(exportData);
-      
+
       // 设置列宽
       const colWidths = headers.map(h => ({ wch: Math.max(String(h).length * 2, 12) }));
       ws['!cols'] = colWidths;
-      
+
       XLSX.utils.book_append_sheet(wb, ws, name);
     }
-    
+
     XLSX.writeFile(wb, filename);
   }
 
@@ -323,7 +323,7 @@ class ExcelHandler {
   getUniqueValues(colName) {
     const colIndex = this.getColumnIndex(colName);
     if (colIndex === -1) return [];
-    
+
     const values = new Set();
     for (const row of this.cleanedData) {
       const value = String(row[colIndex] || '').trim();
@@ -331,7 +331,7 @@ class ExcelHandler {
         values.add(value);
       }
     }
-    
+
     return Array.from(values).sort();
   }
 
