@@ -308,7 +308,7 @@
       <h1>🧪 单元测试 - 全覆盖</h1>
       <p>excel办公用品统计分析系统 - 所有功能模块测试</p>
       <p style="margin-top: 8px; font-size: 12px; opacity: 0.8;">
-        覆盖模块: ExcelHandler | StatisticsModule | Loading | Modal | Table | Upload | ChartManager | Message | ExportModule
+        覆盖模块: ExcelHandler | StatisticsModule | DatasetManager | AnomalyChecker | ComparisonModule | AnalysisPlanStore | ExportModule(含结果包契约) | Loading | Modal | Table | Upload | ChartManager | Message
       </p>
     </div>
 
@@ -339,23 +339,32 @@
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
 
   <!-- 加载核心模块 -->
-  <script src="../js/utils/excel.js?v=20250701"></script>
-  <script src="../js/utils/chart.js?v=20250701"></script>
-  <script src="../js/utils/message.js?v=20250701"></script>
-  <script src="../js/modules/statistics.js?v=20250701"></script>
-  <script src="../js/modules/export.js?v=20250701"></script>
-  <script src="../js/components/loading.js?v=20250701"></script>
-  <script src="../js/components/modal.js?v=20250701"></script>
-  <script src="../js/components/table.js?v=20250701"></script>
-  <script src="../js/components/upload.js?v=20250701"></script>
+  <script src="../js/utils/excel.js?v=20260804"></script>
+  <script src="../js/utils/chart.js?v=20260804"></script>
+  <script src="../js/utils/message.js?v=20260804"></script>
+  <script src="../js/modules/statistics.js?v=20260804"></script>
+  <script src="../js/modules/export.js?v=20260804"></script>
+  <script src="../js/modules/dataset.js?v=20260804"></script>
+  <script src="../js/modules/anomalies.js?v=20260804"></script>
+  <script src="../js/modules/comparison.js?v=20260804"></script>
+  <script src="../js/modules/plans.js?v=20260804"></script>
+  <script src="../js/components/loading.js?v=20260804"></script>
+  <script src="../js/components/modal.js?v=20260804"></script>
+  <script src="../js/components/table.js?v=20260804"></script>
+  <script src="../js/components/upload.js?v=20260804"></script>
 
   <!-- 加载测试框架和测试用例 -->
-  <script src="test-framework.js?v=20250701"></script>
-  <script src="test-excel.js?v=20250701"></script>
-  <script src="test-statistics.js?v=20250701"></script>
-  <script src="test-components.js?v=20250701"></script>
-  <script src="test-chart.js?v=20250701"></script>
-  <script src="test-export.js?v=20250701"></script>
+  <script src="test-framework.js?v=20260804"></script>
+  <script src="test-excel.js?v=20260804"></script>
+  <script src="test-statistics.js?v=20260804"></script>
+  <script src="test-components.js?v=20260804"></script>
+  <script src="test-chart.js?v=20260804"></script>
+  <script src="test-export.js?v=20260804"></script>
+  <script src="test-dataset.js?v=20260804"></script>
+  <script src="test-anomalies.js?v=20260804"></script>
+  <script src="test-comparison.js?v=20260804"></script>
+  <script src="test-plans.js?v=20260804"></script>
+  <script src="test-package.js?v=20260804"></script>
 
   <script>
     // 拦截console.log以显示在页面上
@@ -424,6 +433,26 @@
         if (typeof registerExportTests === 'function') {
           console.log('✅ 注册 ExportModule 测试');
           registerExportTests(testRunner);
+        }
+        if (typeof registerDatasetTests === 'function') {
+          console.log('✅ 注册 DatasetManager 测试');
+          registerDatasetTests(testRunner);
+        }
+        if (typeof registerAnomalyTests === 'function') {
+          console.log('✅ 注册 AnomalyChecker 测试');
+          registerAnomalyTests(testRunner);
+        }
+        if (typeof registerComparisonTests === 'function') {
+          console.log('✅ 注册 ComparisonModule 测试');
+          registerComparisonTests(testRunner);
+        }
+        if (typeof registerPlanTests === 'function') {
+          console.log('✅ 注册 AnalysisPlanStore 测试');
+          registerPlanTests(testRunner);
+        }
+        if (typeof registerPackageTests === 'function') {
+          console.log('✅ 注册 导出结果包契约 测试');
+          registerPackageTests(testRunner);
         }
 
         console.log('\n🚀 开始运行所有测试...\n');

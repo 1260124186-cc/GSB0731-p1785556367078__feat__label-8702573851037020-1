@@ -134,10 +134,13 @@ Private Sub btnAnalyze_Click()
     
     txtStatus.Text = txtStatus.Text & "统计分析完成！" & vbCrLf
     txtStatus.Text = txtStatus.Text & vbCrLf & "生成的报表包括：" & vbCrLf
-    txtStatus.Text = txtStatus.Text & "- 概览" & vbCrLf
+    txtStatus.Text = txtStatus.Text & "- 汇总统计" & vbCrLf
     txtStatus.Text = txtStatus.Text & "- 部门金额统计" & vbCrLf
     txtStatus.Text = txtStatus.Text & "- 部门数量统计" & vbCrLf
-    txtStatus.Text = txtStatus.Text & "- Top物品统计" & vbCrLf
+    txtStatus.Text = txtStatus.Text & "- 物品分类统计" & vbCrLf
+    txtStatus.Text = txtStatus.Text & "- 异常记录" & vbCrLf
+    txtStatus.Text = txtStatus.Text & "- 来源文件" & vbCrLf
+    txtStatus.Text = txtStatus.Text & "- 方案摘要" & vbCrLf
     txtStatus.Text = txtStatus.Text & "- 图表" & vbCrLf
     txtStatus.Text = txtStatus.Text & vbCrLf & "请点击【保存结果】按钮保存分析报告。"
     

@@ -38,7 +38,7 @@ class FileUpload {
     const files = [];
 
     // 创建上传区域HTML
-    container.innerHTML = this.createUploadHTML(id, { accept, drag });
+    container.innerHTML = this.createUploadHTML(id, { accept, drag, multiple });
 
     // 获取元素
     const inputEl = container.querySelector(`#${id}_input`);
@@ -75,15 +75,15 @@ class FileUpload {
   /**
    * 创建上传区域HTML
    */
-  createUploadHTML(id, { accept, drag }) {
+  createUploadHTML(id, { accept, drag, multiple }) {
     return `
-      <input type="file" id="${id}_input" accept="${accept}" style="display: none;">
+      <input type="file" id="${id}_input" accept="${accept}" style="display: none;"${multiple ? ' multiple' : ''}>
       ${drag ? `
         <div class="upload-area">
           <div class="upload-area__icon">📁</div>
           <div class="upload-area__title">将文件拖到此处，或 <em>点击上传</em></div>
           <div class="upload-area__subtitle">支持 Excel 文件格式 (.xlsx, .xls, .csv)</div>
-          <div class="upload-area__hint">仅支持单个文件上传</div>
+          <div class="upload-area__hint">${multiple ? '支持一次上传多份采购文件（不同月份/批次）' : '仅支持单个文件上传'}</div>
         </div>
       ` : `
         <button type="button" class="el-button el-button--primary upload-btn">
@@ -297,7 +297,7 @@ class FileUpload {
         </div>
         <div class="upload-area__hint">点击此区域可重新选择文件</div>
       `;
-      
+
       // 绑定删除事件
       const removeBtn = dropArea.querySelector('[data-action="remove"]');
       if (removeBtn) {
@@ -307,7 +307,26 @@ class FileUpload {
           this.confirmRemoveFile(instance, uid, files[0].name);
         });
       }
+      return;
     }
+
+    // 多文件模式：在上传区域下方渲染文件列表
+    fileListEl.innerHTML = files.map(f => `
+      <div class="upload-file-item" data-uid="${f.uid}" style="display:flex;align-items:center;gap:8px;padding:8px 12px;margin-top:8px;background:#f5f7fa;border:1px solid #ebeef5;border-radius:6px;font-size:13px;">
+        <span style="flex:1;color:#303133;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📄 ${this.escapeHtml(f.name)}</span>
+        <span style="color:#909399;">${this.formatFileSize(f.size)}</span>
+        <button type="button" class="el-button el-button--danger el-button--small" data-action="remove" data-uid="${f.uid}">删除</button>
+      </div>
+    `).join('');
+
+    fileListEl.querySelectorAll('[data-action="remove"]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const uid = btn.dataset.uid;
+        const file = files.find(f => f.uid === uid);
+        this.confirmRemoveFile(instance, uid, file ? file.name : '');
+      });
+    });
   }
 
   /**
