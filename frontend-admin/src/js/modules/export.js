@@ -137,13 +137,13 @@ class ExportModule {
       link.style.display = 'none';
       document.body.appendChild(link);
       link.click();
-      
+
       // 延迟移除和释放
       setTimeout(() => {
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
       }, 100);
-      
+
       ElMessage.success('JSON数据导出成功！');
     } catch (error) {
       console.error('JSON导出失败:', error);
@@ -246,6 +246,174 @@ class ExportModule {
    */
   clearExportHistory() {
     this.exportHistory = [];
+  }
+
+  /**
+   * 构建完整审计结果包（内存对象，不直接下载）
+   * 这是导出契约的核心：所有下游（JSON 导出 / Excel 导出 / 图表快照）都从这里取数据。
+   * 注意：standardRecords 不包含原始大字段，避免包体过大。
+   * @param {Object} options - { result, records, fileSummaries, scheme, chartIds }
+   */
+  buildResultPackage(options) {
+    options = options || {};
+    const result = options.result || (window.statisticsModule && window.statisticsModule.getResult());
+    if (!result) return null;
+
+    const pkg = DataContract.createExportPackage({
+      generatedBy: 'web',
+      sourceFiles: options.fileSummaries || result.fileSummaries || [],
+      scheme: options.scheme || result.scheme || null,
+      summary: result.summary || null,
+      views: {
+        departmentAmount: result.departmentAmount || null,
+        departmentQuantity: result.departmentQuantity || null,
+        categoryData: result.categoryData || null,
+        monthlyData: result.monthlyData || null,
+        batchComparison: result.batchComparison || null,
+        budgetAlerts: result.budgetAlerts || []
+      },
+      anomalies: result.anomalies || [],
+      standardRecords: options.records || []
+    });
+
+    if (Array.isArray(options.chartIds) && options.chartIds.length && window.chartManager) {
+      pkg.chartSnapshots = options.chartIds.map(id => {
+        const el = document.getElementById(id);
+        const snap = DataContract.createChartSnapshot({
+          id,
+          title: el ? (el.getAttribute('data-title') || id) : id,
+          type: 'echarts',
+          imageData: window.chartManager.getChartImage(id)
+        });
+        if (el) {
+          snap.width = el.clientWidth || 0;
+          snap.height = el.clientHeight || 0;
+        }
+        return snap;
+      }).filter(s => s.imageData);
+    }
+
+    return pkg;
+  }
+
+  /**
+   * 导出完整结果包为 JSON（Web 版专属能力）
+   * VBA 版不支持 JSON，此方法在 Web 版提供全量契约持久化；
+   * 导出的 JSON 可通过"导入方案"重新加载，或被外部审计系统消费。
+   */
+  exportResultPackageJSON(options, filename) {
+    const pkg = this.buildResultPackage(options);
+    if (!pkg) {
+      if (window.ElMessage) ElMessage.error('没有可导出的结果');
+      return;
+    }
+    this.exportToJSON(pkg, filename || '审计分析结果包.json');
+
+    this.exportHistory.push({
+      filename: filename || '审计分析结果包.json',
+      timestamp: new Date().toISOString(),
+      type: 'package-json',
+      packageVersion: pkg.packageVersion
+    });
+  }
+
+  /**
+   * 导出完整结果包为 Excel（Web/VBA 共享的能力边界）
+   * Web 版直接调用；VBA 版由于不支持 JSON，采用同样的 sheet 组织，
+   * 从而保证两端在"导出信息/汇总/异常/来源/对比/预算/方案摘要"等 sheet 上完全对齐。
+   * @param {Object} options - { result, records, fileSummaries, scheme, chartIds, chartSnapshots }
+   */
+  exportResultPackageExcel(options, filename) {
+    options = options || {};
+    const result = options.result || (window.statisticsModule && window.statisticsModule.getResult());
+    if (!result) {
+      if (window.ElMessage) ElMessage.error('没有可导出的结果');
+      return;
+    }
+    const reportData = window.statisticsModule.generateReportData();
+    if (!reportData) {
+      if (window.ElMessage) ElMessage.error('生成报告数据失败');
+      return;
+    }
+
+    const exportedAt = new Date();
+    const exportedAtStr = exportedAt.toISOString();
+    const exportedAtLocal = exportedAt.toLocaleString('zh-CN', { hour12: false });
+
+    const sourceFiles = options.fileSummaries || result.fileSummaries || [];
+    const chartSnapshots = options.chartSnapshots || this._collectChartSnapshots(options.chartIds);
+
+    const exportInfoRows = [
+      ['导出版本', (typeof DataContract !== 'undefined') ? DataContract.SCHEMA_VERSION : '2.0.0'],
+      ['导出时间(UTC)', exportedAtStr],
+      ['导出时间(本地)', exportedAtLocal],
+      ['生成端', 'Web'],
+      ['来源文件数', sourceFiles.length],
+      ['标准记录数', (options.records || result.totalRows || 0)],
+      ['异常记录数', (result.anomalies || []).length],
+      ['图表快照数', chartSnapshots.length],
+      ['', ''],
+      ['—— 来源文件摘要 ——', '']
+    ];
+    sourceFiles.forEach((f, i) => {
+      exportInfoRows.push([
+        `${i + 1}. ${f.name}`,
+        `批次:${f.batch || '—'} | 版本:${f.version || 'v1'} | 记录:${f.rowCount} | 空白行:${f.blankRowCount} | 置信度:${f.confidence != null ? Math.round(f.confidence * 100) + '%' : '—'}`
+      ]);
+    });
+    if (chartSnapshots.length > 0) {
+      exportInfoRows.push(['', '']);
+      exportInfoRows.push(['—— 图表快照摘要 ——', '']);
+      chartSnapshots.forEach((c, i) => {
+        const sizeKb = c.imageData ? Math.round((c.imageData.length * 0.75) / 1024) : 0;
+        exportInfoRows.push([
+          `${i + 1}. ${c.title || c.id}`,
+          `类型:${c.type || 'echarts'} | 尺寸:${c.width}×${c.height} | 约${sizeKb}KB`
+        ]);
+      });
+    }
+    if (result.scheme) {
+      exportInfoRows.push(['', '']);
+      exportInfoRows.push(['—— 分析方案摘要 ——', '']);
+      exportInfoRows.push(['方案名称', result.scheme.name || '']);
+      exportInfoRows.push(['方案ID', result.scheme.id || '']);
+      exportInfoRows.push(['更新时间', result.scheme.updatedAt || '']);
+    }
+
+    const exportInfoSheet = {
+      name: '导出信息',
+      headers: ['项目', '内容'],
+      data: exportInfoRows
+    };
+
+    const finalName = filename || '审计分析结果包.xlsx';
+    window.excelHandler.exportMultipleSheets([exportInfoSheet].concat(reportData.sheets), finalName);
+
+    this.exportHistory.push({
+      filename: finalName,
+      timestamp: exportedAtStr,
+      type: 'package-excel',
+      sheetCount: reportData.sheets.length + 1,
+      chartSnapshotCount: chartSnapshots.length
+    });
+  }
+
+  _collectChartSnapshots(chartIds) {
+    if (!Array.isArray(chartIds) || !window.chartManager) return [];
+    return chartIds.map(id => {
+      const el = document.getElementById(id);
+      const imageData = window.chartManager.getChartImage(id);
+      if (!imageData) return null;
+      return {
+        id,
+        title: el ? (el.getAttribute('data-title') || id) : id,
+        type: 'echarts',
+        imageData,
+        width: el ? el.clientWidth : 0,
+        height: el ? el.clientHeight : 0,
+        exportedAt: new Date().toISOString()
+      };
+    }).filter(Boolean);
   }
 }
 

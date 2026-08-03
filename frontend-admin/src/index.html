@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="excel办公用品统计分析系统 - 年度办公用品采购数据分析与可视化">
   <title>excel办公用品统计分析系统</title>
-  
+
   <!-- 引入样式 -->
   <link rel="stylesheet" href="css/main.css">
-  
+
   <!-- 引入外部库 -->
   <!-- SheetJS - Excel处理 -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -66,25 +66,36 @@
 
       <!-- 操作面板 -->
       <section class="action-panel">
-        <div class="action-panel__title">上传采购数据文件</div>
+        <div class="action-panel__title">上传采购数据文件（支持多文件、多批次）</div>
         <div class="row">
           <div class="col col-8 col-md-12">
             <div id="uploadArea"></div>
           </div>
           <div class="col col-4 col-md-12">
             <div class="action-buttons" style="height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 12px;">
-              <button type="button" class="el-button el-button--primary el-button--large" id="analyzeBtn" disabled>
-                📊 开始统计分析
-              </button>
-              <button type="button" class="el-button el-button--success el-button--large" id="exportBtn" disabled>
-                📥 导出统计结果
-              </button>
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="el-button el-button--primary el-button--large" id="analyzeBtn" disabled style="flex:1;">
+                  📊 开始统计分析
+                </button>
+                <button type="button" class="el-button el-button--default el-button--large" id="mappingBtn" disabled title="确认/微调列映射">
+                  🔗 列映射
+                </button>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="el-button el-button--success el-button--large" id="exportBtn" disabled style="flex:1;">
+                  📥 导出结果
+                </button>
+                <button type="button" class="el-button el-button--default el-button--large" id="schemeBtn" title="保存/加载分析方案">
+                  💾 方案
+                </button>
+              </div>
               <button type="button" class="el-button el-button--large" id="resetBtn">
                 🔄 重新上传
               </button>
             </div>
           </div>
         </div>
+        <div id="fileMetaPanel" class="file-meta-panel hidden"></div>
       </section>
 
       <!-- 数据预览 -->
@@ -133,6 +144,9 @@
                 <div class="el-tabs__item" data-tab="deptAmount">💰 部门金额</div>
                 <div class="el-tabs__item" data-tab="deptQuantity">📦 部门数量</div>
                 <div class="el-tabs__item" data-tab="category">📋 物品分类</div>
+                <div class="el-tabs__item" data-tab="batchCompare">🔀 多批次对比</div>
+                <div class="el-tabs__item" data-tab="budget">🎯 预算占用</div>
+                <div class="el-tabs__item" data-tab="anomalies">⚠️ 异常检查</div>
               </div>
             </div>
           </div>
@@ -275,6 +289,66 @@
                 </div>
               </div>
             </div>
+
+            <!-- 多批次对比面板 -->
+            <div class="el-tab-pane" id="pane-batchCompare">
+              <div class="section-card">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    多批次部门金额对比
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div class="chart-container chart-container--large" id="batchCompareChart" style="height:420px;"></div>
+                </div>
+              </div>
+              <div class="section-card mt-lg">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    批次对比明细
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div id="batchCompareTable"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 预算占用面板 -->
+            <div class="el-tab-pane" id="pane-budget">
+              <div class="section-card">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    部门预算占用提醒
+                  </div>
+                  <div style="display:flex; gap:8px;">
+                    <button type="button" class="el-button el-button--small" id="budgetConfigBtn">⚙ 配置预算</button>
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div id="budgetAlertsTable"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 异常检查面板 -->
+            <div class="el-tab-pane" id="pane-anomalies">
+              <div class="anomaly-summary" id="anomalySummary"></div>
+              <div class="section-card mt-lg">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    异常记录明细
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div id="anomaliesTable"></div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -300,7 +374,7 @@
           </p>
         </div>
       </div>
-      
+
       <!-- 主要功能 -->
       <div style="margin-bottom: 20px;">
         <h4 style="font-size: 15px; font-weight: 600; color: #303133; margin: 0 0 12px 0; padding-left: 10px; border-left: 3px solid #409eff;">主要功能</h4>
@@ -335,7 +409,7 @@
           </div>
         </div>
       </div>
-      
+
       <!-- 数据格式要求 -->
       <div style="margin-bottom: 20px;">
         <h4 style="font-size: 15px; font-weight: 600; color: #303133; margin: 0 0 12px 0; padding-left: 10px; border-left: 3px solid #409eff;">数据格式要求</h4>
@@ -350,7 +424,7 @@
           </ul>
         </div>
       </div>
-      
+
       <!-- 示例数据格式 -->
       <div>
         <h4 style="font-size: 15px; font-weight: 600; color: #303133; margin: 0 0 12px 0; padding-left: 10px; border-left: 3px solid #409eff;">示例数据格式</h4>
@@ -402,6 +476,11 @@
   <script src="js/components/upload.js"></script>
   <script src="js/components/loading.js"></script>
   <script src="js/components/table.js"></script>
+  <script src="js/modules/data-contract.js"></script>
+  <script src="js/modules/column-mapper.js"></script>
+  <script src="js/modules/schema-manager.js"></script>
+  <script src="js/modules/multi-import.js"></script>
+  <script src="js/modules/audit.js"></script>
   <script src="js/modules/statistics.js"></script>
   <script src="js/modules/export.js"></script>
   <script src="js/app.js"></script>
@@ -411,7 +490,7 @@
     function showSystemInfo() {
       const template = document.getElementById('systemInfoTemplate');
       const content = template.content.cloneNode(true);
-      
+
       const modal = ElModal.create({
         title: '系统说明',
         width: '680px',
@@ -419,7 +498,7 @@
         showFooter: false,
         customClass: 'system-info-modal'
       });
-      
+
       modal.open();
     }
   </script>

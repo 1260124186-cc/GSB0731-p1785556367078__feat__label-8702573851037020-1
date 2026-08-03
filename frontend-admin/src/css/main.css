@@ -777,3 +777,140 @@
     page-break-inside: avoid;
   }
 }
+
+/* ========== 审计台账增强版样式 ========== */
+
+.file-meta-panel {
+  margin-top: 16px;
+  padding: 14px 16px;
+  background: #f5f7fa;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+}
+
+.file-meta-panel.hidden { display: none; }
+
+.file-meta-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.file-meta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.file-meta-item {
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 6px;
+  padding: 10px 14px;
+}
+
+.file-meta-item__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.file-meta-item__name {
+  font-weight: 600;
+  color: #303133;
+  font-size: 13px;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-meta-item__badge {
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.file-meta-item__badge.is-ok { background: #f0f9eb; color: #67c23a; }
+.file-meta-item__badge.is-warn { background: #fdf6ec; color: #e6a23c; }
+.file-meta-item__badge.is-err { background: #fef0f0; color: #f56c6c; }
+
+.file-meta-item__meta {
+  display: flex;
+  gap: 16px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #909399;
+  flex-wrap: wrap;
+}
+
+.el-button.is-danger,
+.el-button--text.is-danger {
+  color: #f56c6c;
+}
+
+.upload-file-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.upload-file-item__icon { font-size: 16px; }
+.upload-file-item__name { flex: 1; color: #303133; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-file-item__size { color: #909399; font-size: 12px; }
+
+.anomaly-summary {
+  margin-bottom: 16px;
+}
+
+.anomaly-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.anomaly-card {
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  padding: 16px;
+  text-align: center;
+}
+
+.anomaly-card__num {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.anomaly-card__label {
+  font-size: 13px;
+  color: #909399;
+  margin-top: 4px;
+}
+
+.anomaly-card--error { border-color: #fbc4c4; background: #fef0f0; }
+.anomaly-card--error .anomaly-card__num { color: #f56c6c; }
+.anomaly-card--warning { border-color: #f5dab1; background: #fdf6ec; }
+.anomaly-card--warning .anomaly-card__num { color: #e6a23c; }
+.anomaly-card--info .anomaly-card__num { color: #909399; }
+.anomaly-card--ok { border-color: #e1f3d8; background: #f0f9eb; }
+.anomaly-card--ok .anomaly-card__num { color: #67c23a; }
+.anomaly-card--total { border-color: #d9ecff; background: #ecf5ff; }
+.anomaly-card--total .anomaly-card__num { color: #409eff; }
+
+@media (max-width: 768px) {
+  .anomaly-cards { grid-template-columns: repeat(2, 1fr); }
+}

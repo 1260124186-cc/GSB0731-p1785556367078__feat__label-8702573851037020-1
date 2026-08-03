@@ -342,6 +342,11 @@
   <script src="../js/utils/excel.js?v=20250701"></script>
   <script src="../js/utils/chart.js?v=20250701"></script>
   <script src="../js/utils/message.js?v=20250701"></script>
+  <script src="../js/modules/data-contract.js?v=20250701"></script>
+  <script src="../js/modules/column-mapper.js?v=20250701"></script>
+  <script src="../js/modules/schema-manager.js?v=20250701"></script>
+  <script src="../js/modules/multi-import.js?v=20250701"></script>
+  <script src="../js/modules/audit.js?v=20250701"></script>
   <script src="../js/modules/statistics.js?v=20250701"></script>
   <script src="../js/modules/export.js?v=20250701"></script>
   <script src="../js/components/loading.js?v=20250701"></script>
@@ -356,6 +361,7 @@
   <script src="test-components.js?v=20250701"></script>
   <script src="test-chart.js?v=20250701"></script>
   <script src="test-export.js?v=20250701"></script>
+  <script src="test-audit.js?v=20250701"></script>
 
   <script>
     // 拦截console.log以显示在页面上
@@ -424,6 +430,10 @@
         if (typeof registerExportTests === 'function') {
           console.log('✅ 注册 ExportModule 测试');
           registerExportTests(testRunner);
+        }
+        if (typeof registerAuditTests === 'function') {
+          console.log('✅ 注册 审计台账增强模块 测试 (DataContract/ColumnMapper/MultiImport/Audit/Scheme)');
+          registerAuditTests(testRunner);
         }
 
         console.log('\n🚀 开始运行所有测试...\n');
