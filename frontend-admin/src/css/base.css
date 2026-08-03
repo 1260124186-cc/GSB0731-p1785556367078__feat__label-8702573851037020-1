@@ -1,0 +1,198 @@
+/**
+ * 基础样式重置和通用样式
+ */
+
+/* CSS Reset */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: var(--el-font-size-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--el-font-family);
+  font-size: var(--el-font-size-base);
+  color: var(--el-text-color-primary);
+  background-color: var(--el-bg-color-page);
+  min-height: 100vh;
+}
+
+/* 链接样式 */
+a {
+  color: var(--el-color-primary);
+  text-decoration: none;
+  transition: var(--el-transition-color);
+}
+
+a:hover {
+  color: var(--el-color-primary-light-3);
+}
+
+/* 图片 */
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* 列表 */
+ul,
+ol {
+  list-style: none;
+}
+
+/* 表格 */
+table {
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+/* 表单元素 */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+/* 滚动条样式 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--el-fill-color-light);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--el-text-color-disabled);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--el-text-color-secondary);
+}
+
+/* 通用工具类 */
+.clearfix::after {
+  content: '';
+  display: table;
+  clear: both;
+}
+
+.text-center {
+  text-align: center;
+}
+
+.text-left {
+  text-align: left;
+}
+
+.text-right {
+  text-align: right;
+}
+
+.text-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flex {
+  display: flex;
+}
+
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.flex-wrap {
+  flex-wrap: wrap;
+}
+
+.flex-1 {
+  flex: 1;
+}
+
+/* 间距工具类 */
+.mt-xs { margin-top: var(--el-spacing-xs); }
+.mt-sm { margin-top: var(--el-spacing-sm); }
+.mt-md { margin-top: var(--el-spacing-md); }
+.mt-lg { margin-top: var(--el-spacing-lg); }
+.mt-xl { margin-top: var(--el-spacing-xl); }
+
+.mb-xs { margin-bottom: var(--el-spacing-xs); }
+.mb-sm { margin-bottom: var(--el-spacing-sm); }
+.mb-md { margin-bottom: var(--el-spacing-md); }
+.mb-lg { margin-bottom: var(--el-spacing-lg); }
+.mb-xl { margin-bottom: var(--el-spacing-xl); }
+
+.ml-xs { margin-left: var(--el-spacing-xs); }
+.ml-sm { margin-left: var(--el-spacing-sm); }
+.ml-md { margin-left: var(--el-spacing-md); }
+.ml-lg { margin-left: var(--el-spacing-lg); }
+
+.mr-xs { margin-right: var(--el-spacing-xs); }
+.mr-sm { margin-right: var(--el-spacing-sm); }
+.mr-md { margin-right: var(--el-spacing-md); }
+.mr-lg { margin-right: var(--el-spacing-lg); }
+
+.p-xs { padding: var(--el-spacing-xs); }
+.p-sm { padding: var(--el-spacing-sm); }
+.p-md { padding: var(--el-spacing-md); }
+.p-lg { padding: var(--el-spacing-lg); }
+.p-xl { padding: var(--el-spacing-xl); }
+
+/* 隐藏元素 */
+.hidden {
+  display: none !important;
+}
+
+.invisible {
+  visibility: hidden;
+}
+
+/* 禁用选中 */
+.no-select {
+  user-select: none;
+}
+
+/* 响应式隐藏 */
+@media (max-width: 768px) {
+  .hidden-mobile {
+    display: none !important;
+  }
+}
+
+@media (min-width: 769px) {
+  .hidden-desktop {
+    display: none !important;
+  }
+}

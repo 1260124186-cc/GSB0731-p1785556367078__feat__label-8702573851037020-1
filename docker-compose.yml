@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  excel-analytics:
+    build:
+      context: ./frontend-admin
+      dockerfile: Dockerfile
+      platforms:
+        - linux/amd64
+        - linux/arm64
+    image: excel-office-analytics:latest
+    container_name: excel-office-analytics
+    ports:
+      - "8082:8082"
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Shanghai
+    volumes:
+      # 可选：挂载外部目录用于保存导出的文件
+      - ./exports:/usr/share/nginx/html/exports
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8082/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - excel-network
+    labels:
+      - "com.excel.description=excel办公用品统计分析系统"
+      - "com.excel.version=1.0.0"
+
+networks:
+  excel-network:
+    driver: bridge
+    name: excel-analytics-network
+
+volumes:
+  exports:
+    driver: local

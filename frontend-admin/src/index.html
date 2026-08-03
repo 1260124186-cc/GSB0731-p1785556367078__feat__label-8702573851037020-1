@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="excel办公用品统计分析系统 - 年度办公用品采购数据分析与可视化">
+  <title>excel办公用品统计分析系统</title>
+  
+  <!-- 引入样式 -->
+  <link rel="stylesheet" href="css/main.css">
+  
+  <!-- 引入外部库 -->
+  <!-- SheetJS - Excel处理 -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- ECharts - 图表库 -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+</head>
+<body>
+  <div class="app-container">
+    <!-- 头部 -->
+    <header class="app-header">
+      <div class="app-header__logo">
+        <div class="app-header__logo-icon">📊</div>
+        <h1 class="app-header__title">excel办公用品统计分析系统</h1>
+      </div>
+      <div class="app-header__actions">
+        <button type="button" class="el-button el-button--text" onclick="showSystemInfo()">
+          <span>系统说明</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="app-main">
+      <!-- 欢迎区域 -->
+      <section class="welcome-section">
+        <div class="welcome-section__icon">📋</div>
+        <h2 class="welcome-section__title">年度办公用品采购统计分析</h2>
+        <p class="welcome-section__desc">
+          上传您的办公用品采购汇总表，系统将自动分析各部门采购金额、采购数量等数据，
+          并生成直观的统计图表，帮助您快速了解采购情况。
+        </p>
+        <div class="steps">
+          <div class="step">
+            <div class="step__number">1</div>
+            <div class="step__title">上传文件</div>
+            <div class="step__desc">选择Excel格式的采购汇总表</div>
+          </div>
+          <div class="step">
+            <div class="step__number">2</div>
+            <div class="step__title">数据分析</div>
+            <div class="step__desc">系统自动识别并分析数据</div>
+          </div>
+          <div class="step">
+            <div class="step__number">3</div>
+            <div class="step__title">查看结果</div>
+            <div class="step__desc">浏览统计图表和明细数据</div>
+          </div>
+          <div class="step">
+            <div class="step__number">4</div>
+            <div class="step__title">导出报告</div>
+            <div class="step__desc">保存统计结果到本地</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 操作面板 -->
+      <section class="action-panel">
+        <div class="action-panel__title">上传采购数据文件</div>
+        <div class="row">
+          <div class="col col-8 col-md-12">
+            <div id="uploadArea"></div>
+          </div>
+          <div class="col col-4 col-md-12">
+            <div class="action-buttons" style="height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 12px;">
+              <button type="button" class="el-button el-button--primary el-button--large" id="analyzeBtn" disabled>
+                📊 开始统计分析
+              </button>
+              <button type="button" class="el-button el-button--success el-button--large" id="exportBtn" disabled>
+                📥 导出统计结果
+              </button>
+              <button type="button" class="el-button el-button--large" id="resetBtn">
+                🔄 重新上传
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 数据预览 -->
+      <section id="dataPreview" class="hidden"></section>
+
+      <!-- 统计卡片 -->
+      <section class="stat-cards">
+        <div class="stat-card">
+          <div class="stat-card__icon stat-card__icon--primary">💰</div>
+          <div class="stat-card__info">
+            <div class="stat-card__title">采购总金额</div>
+            <div class="stat-card__value" id="totalAmount">--</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__icon stat-card__icon--success">📦</div>
+          <div class="stat-card__info">
+            <div class="stat-card__title">采购总数量</div>
+            <div class="stat-card__value" id="totalQuantity">--</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__icon stat-card__icon--warning">🏢</div>
+          <div class="stat-card__info">
+            <div class="stat-card__title">涉及部门</div>
+            <div class="stat-card__value" id="departmentCount">--</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__icon stat-card__icon--danger">📝</div>
+          <div class="stat-card__info">
+            <div class="stat-card__title">物品种类</div>
+            <div class="stat-card__value" id="categoryCount">--</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 分析结果区域 -->
+      <section id="resultSection" class="hidden">
+        <!-- 标签页导航 -->
+        <div class="el-tabs">
+          <div class="el-tabs__header">
+            <div class="el-tabs__nav-wrap">
+              <div class="el-tabs__nav">
+                <div class="el-tabs__item is-active" data-tab="overview">📊 概览</div>
+                <div class="el-tabs__item" data-tab="deptAmount">💰 部门金额</div>
+                <div class="el-tabs__item" data-tab="deptQuantity">📦 部门数量</div>
+                <div class="el-tabs__item" data-tab="category">📋 物品分类</div>
+              </div>
+            </div>
+          </div>
+          <div class="el-tabs__content">
+            <!-- 概览面板 -->
+            <div class="el-tab-pane is-active" id="pane-overview">
+              <div class="charts-group">
+                <div class="chart-card">
+                  <div class="chart-card__header">
+                    <div class="chart-card__title">各部门采购金额对比</div>
+                  </div>
+                  <div class="chart-card__body">
+                    <div class="chart-container" id="deptAmountBar"></div>
+                  </div>
+                </div>
+                <div class="chart-card">
+                  <div class="chart-card__header">
+                    <div class="chart-card__title">各部门采购金额占比</div>
+                  </div>
+                  <div class="chart-card__body">
+                    <div class="chart-container" id="deptAmountPie"></div>
+                  </div>
+                </div>
+                <div class="chart-card">
+                  <div class="chart-card__header">
+                    <div class="chart-card__title">各部门采购数量对比</div>
+                  </div>
+                  <div class="chart-card__body">
+                    <div class="chart-container" id="deptQuantityBar"></div>
+                  </div>
+                </div>
+                <div class="chart-card">
+                  <div class="chart-card__header">
+                    <div class="chart-card__title">各部门采购数量占比</div>
+                  </div>
+                  <div class="chart-card__body">
+                    <div class="chart-container" id="deptQuantityPie"></div>
+                  </div>
+                </div>
+              </div>
+              <!-- 月度趋势图 -->
+              <div class="section-card mt-lg">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    月度采购金额趋势
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div class="chart-container chart-container--large" id="monthlyTrend"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 部门金额面板 -->
+            <div class="el-tab-pane" id="pane-deptAmount">
+              <div class="two-column">
+                <div class="section-card">
+                  <div class="section-header">
+                    <div class="section-title">
+                      <span class="section-title__icon"></span>
+                      部门采购金额柱状图
+                    </div>
+                  </div>
+                  <div class="section-body">
+                    <div class="chart-container chart-container--large" id="deptAmountBarDetail"></div>
+                  </div>
+                </div>
+                <div class="section-card">
+                  <div class="section-header">
+                    <div class="section-title">
+                      <span class="section-title__icon"></span>
+                      部门采购金额明细
+                    </div>
+                  </div>
+                  <div class="section-body">
+                    <div id="deptAmountTable"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 部门数量面板 -->
+            <div class="el-tab-pane" id="pane-deptQuantity">
+              <div class="two-column">
+                <div class="section-card">
+                  <div class="section-header">
+                    <div class="section-title">
+                      <span class="section-title__icon"></span>
+                      部门采购数量柱状图
+                    </div>
+                  </div>
+                  <div class="section-body">
+                    <div class="chart-container chart-container--large" id="deptQuantityBarDetail"></div>
+                  </div>
+                </div>
+                <div class="section-card">
+                  <div class="section-header">
+                    <div class="section-title">
+                      <span class="section-title__icon"></span>
+                      部门采购数量明细
+                    </div>
+                  </div>
+                  <div class="section-body">
+                    <div id="deptQuantityTable"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 物品分类面板 -->
+            <div class="el-tab-pane" id="pane-category">
+              <div class="charts-group">
+                <div class="chart-card">
+                  <div class="chart-card__header">
+                    <div class="chart-card__title">物品分类金额统计</div>
+                  </div>
+                  <div class="chart-card__body">
+                    <div class="chart-container" id="categoryBar"></div>
+                  </div>
+                </div>
+                <div class="chart-card">
+                  <div class="chart-card__header">
+                    <div class="chart-card__title">物品分类金额占比</div>
+                  </div>
+                  <div class="chart-card__body">
+                    <div class="chart-container" id="categoryPie"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="section-card mt-lg">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    物品分类明细
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div id="categoryTable"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="app-footer">
+      <p>excel办公用品统计分析系统 &copy; 2024 | 基于原生 HTML + CSS + JavaScript 构建</p>
+    </footer>
+  </div>
+
+  <!-- 系统说明模态框内容 -->
+  <template id="systemInfoTemplate">
+    <div class="system-info">
+      <!-- 系统简介卡片 -->
+      <div style="display: flex; align-items: flex-start; gap: 16px; padding: 20px; background: linear-gradient(135deg, #ecf5ff 0%, #f0f9ff 100%); border: 1px solid #c6e2ff; border-radius: 12px; margin-bottom: 20px;">
+        <div style="width: 48px; height: 48px; background: linear-gradient(135deg, #409eff 0%, #60a5fa 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0; box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);">📊</div>
+        <div style="flex: 1;">
+          <h3 style="font-size: 16px; font-weight: 600; color: #409eff; margin: 0 0 8px 0;">系统简介</h3>
+          <p style="font-size: 14px; color: #606266; line-height: 1.7; margin: 0;">
+            本系统用于分析年度办公用品采购汇总数据，支持读取 Excel 格式文件，
+            自动识别部门、物品、数量、金额等字段，生成各类统计图表和明细报表。
+          </p>
+        </div>
+      </div>
+      
+      <!-- 主要功能 -->
+      <div style="margin-bottom: 20px;">
+        <h4 style="font-size: 15px; font-weight: 600; color: #303133; margin: 0 0 12px 0; padding-left: 10px; border-left: 3px solid #409eff;">主要功能</h4>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 14px; background: #f5f7fa; border-radius: 10px; border: 1px solid #ebeef5;">
+            <div style="width: 36px; height: 36px; background: #ecf5ff; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px;">📊</div>
+            <div>
+              <strong style="font-size: 14px; color: #303133; display: block;">部门金额统计</strong>
+              <span style="font-size: 12px; color: #909399;">统计各部门采购金额及占比</span>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 14px; background: #f5f7fa; border-radius: 10px; border: 1px solid #ebeef5;">
+            <div style="width: 36px; height: 36px; background: #f0f9eb; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px;">📦</div>
+            <div>
+              <strong style="font-size: 14px; color: #303133; display: block;">部门数量统计</strong>
+              <span style="font-size: 12px; color: #909399;">统计各部门采购数量及占比</span>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 14px; background: #f5f7fa; border-radius: 10px; border: 1px solid #ebeef5;">
+            <div style="width: 36px; height: 36px; background: #fdf6ec; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px;">📈</div>
+            <div>
+              <strong style="font-size: 14px; color: #303133; display: block;">可视化图表</strong>
+              <span style="font-size: 12px; color: #909399;">柱状图、饼图等多种展示方式</span>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 14px; background: #f5f7fa; border-radius: 10px; border: 1px solid #ebeef5;">
+            <div style="width: 36px; height: 36px; background: #e0f7fa; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px;">📥</div>
+            <div>
+              <strong style="font-size: 14px; color: #303133; display: block;">导出报表</strong>
+              <span style="font-size: 12px; color: #909399;">支持导出Excel、图片等格式</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 数据格式要求 -->
+      <div style="margin-bottom: 20px;">
+        <h4 style="font-size: 15px; font-weight: 600; color: #303133; margin: 0 0 12px 0; padding-left: 10px; border-left: 3px solid #409eff;">数据格式要求</h4>
+        <div style="background: #f5f7fa; padding: 16px; border-radius: 8px; border: 1px solid #ebeef5;">
+          <p style="margin: 0 0 12px 0; color: #606266; font-size: 14px;">上传的 Excel 文件应包含以下字段（名称可灵活变化）：</p>
+          <ul style="margin: 0; padding-left: 20px; color: #909399; line-height: 1.8; font-size: 14px;">
+            <li><strong style="color: #303133;">部门</strong> - 采购部门名称</li>
+            <li><strong style="color: #303133;">物品名称</strong> - 采购物品名称或类别</li>
+            <li><strong style="color: #303133;">数量</strong> - 采购数量</li>
+            <li><strong style="color: #303133;">单价</strong> - 单价（可选，如有金额列则不必需）</li>
+            <li><strong style="color: #303133;">金额</strong> - 采购金额（可选，可通过数量×单价计算）</li>
+          </ul>
+        </div>
+      </div>
+      
+      <!-- 示例数据格式 -->
+      <div>
+        <h4 style="font-size: 15px; font-weight: 600; color: #303133; margin: 0 0 12px 0; padding-left: 10px; border-left: 3px solid #409eff;">示例数据格式</h4>
+        <div style="overflow-x: auto; border-radius: 8px; border: 1px solid #ebeef5;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+              <tr style="background: #f5f7fa;">
+                <th style="padding: 10px 14px; text-align: left; color: #303133; font-weight: 600; border-bottom: 1px solid #ebeef5;">部门</th>
+                <th style="padding: 10px 14px; text-align: left; color: #303133; font-weight: 600; border-bottom: 1px solid #ebeef5;">物品名称</th>
+                <th style="padding: 10px 14px; text-align: right; color: #303133; font-weight: 600; border-bottom: 1px solid #ebeef5;">数量</th>
+                <th style="padding: 10px 14px; text-align: right; color: #303133; font-weight: 600; border-bottom: 1px solid #ebeef5;">单价</th>
+                <th style="padding: 10px 14px; text-align: right; color: #303133; font-weight: 600; border-bottom: 1px solid #ebeef5;">金额</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="padding: 10px 14px; color: #606266; border-bottom: 1px solid #ebeef5;">行政部</td>
+                <td style="padding: 10px 14px; color: #606266; border-bottom: 1px solid #ebeef5;">A4打印纸</td>
+                <td style="padding: 10px 14px; color: #606266; border-bottom: 1px solid #ebeef5; text-align: right;">50</td>
+                <td style="padding: 10px 14px; color: #606266; border-bottom: 1px solid #ebeef5; text-align: right;">25.00</td>
+                <td style="padding: 10px 14px; color: #606266; border-bottom: 1px solid #ebeef5; text-align: right;">1250.00</td>
+              </tr>
+              <tr>
+                <td style="padding: 10px 14px; color: #606266; border-bottom: 1px solid #ebeef5;">财务部</td>
+                <td style="padding: 10px 14px; color: #606266; border-bottom: 1px solid #ebeef5;">订书机</td>
+                <td style="padding: 10px 14px; color: #606266; border-bottom: 1px solid #ebeef5; text-align: right;">10</td>
+                <td style="padding: 10px 14px; color: #606266; border-bottom: 1px solid #ebeef5; text-align: right;">35.00</td>
+                <td style="padding: 10px 14px; color: #606266; border-bottom: 1px solid #ebeef5; text-align: right;">350.00</td>
+              </tr>
+              <tr>
+                <td style="padding: 10px 14px; color: #606266;">技术部</td>
+                <td style="padding: 10px 14px; color: #606266;">笔记本</td>
+                <td style="padding: 10px 14px; color: #606266; text-align: right;">100</td>
+                <td style="padding: 10px 14px; color: #606266; text-align: right;">8.00</td>
+                <td style="padding: 10px 14px; color: #606266; text-align: right;">800.00</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- 引入JS模块 -->
+  <script src="js/utils/message.js"></script>
+  <script src="js/utils/excel.js"></script>
+  <script src="js/utils/chart.js"></script>
+  <script src="js/components/modal.js"></script>
+  <script src="js/components/upload.js"></script>
+  <script src="js/components/loading.js"></script>
+  <script src="js/components/table.js"></script>
+  <script src="js/modules/statistics.js"></script>
+  <script src="js/modules/export.js"></script>
+  <script src="js/app.js"></script>
+
+  <!-- 系统说明函数 -->
+  <script>
+    function showSystemInfo() {
+      const template = document.getElementById('systemInfoTemplate');
+      const content = template.content.cloneNode(true);
+      
+      const modal = ElModal.create({
+        title: '系统说明',
+        width: '680px',
+        content: content.firstElementChild || content,
+        showFooter: false,
+        customClass: 'system-info-modal'
+      });
+      
+      modal.open();
+    }
+  </script>
+</body>
+</html>

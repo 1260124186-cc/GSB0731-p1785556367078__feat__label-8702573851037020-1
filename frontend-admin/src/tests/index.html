@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>单元测试 - excel办公用品统计分析系统</title>
+  <style>
+    :root {
+      --color-primary: #409EFF;
+      --color-success: #67C23A;
+      --color-danger: #F56C6C;
+      --color-warning: #E6A23C;
+      --color-info: #909399;
+      --color-text: #303133;
+      --color-text-secondary: #606266;
+      --color-border: #DCDFE6;
+      --color-bg: #F5F7FA;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background-color: var(--color-bg);
+      color: var(--color-text);
+      line-height: 1.6;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    .header {
+      background: linear-gradient(135deg, var(--color-primary), #3a8ee6);
+      color: white;
+      padding: 30px;
+      border-radius: 12px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+    }
+
+    .header h1 {
+      font-size: 24px;
+      margin-bottom: 8px;
+    }
+
+    .header p {
+      opacity: 0.9;
+      font-size: 14px;
+    }
+
+    .controls {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 24px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 10px 24px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: var(--color-primary);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #3a8ee6;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(64, 158, 255, 0.4);
+    }
+
+    .btn-primary:disabled {
+      background: #a0cfff;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .btn-success {
+      background: var(--color-success);
+      color: white;
+    }
+
+    .btn-success:hover {
+      background: #5daf34;
+    }
+
+    .status-text {
+      margin-left: auto;
+      color: var(--color-text-secondary);
+      font-size: 14px;
+    }
+
+    .results-container {
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      overflow: hidden;
+    }
+
+    .test-summary {
+      padding: 24px;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .test-summary h3 {
+      font-size: 16px;
+      margin-bottom: 16px;
+      color: var(--color-text);
+    }
+
+    .summary-stats {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .stat {
+      text-align: center;
+      padding: 16px 24px;
+      background: var(--color-bg);
+      border-radius: 8px;
+      min-width: 100px;
+    }
+
+    .stat-value {
+      display: block;
+      font-size: 32px;
+      font-weight: 600;
+      color: var(--color-text);
+    }
+
+    .stat-label {
+      display: block;
+      font-size: 13px;
+      color: var(--color-text-secondary);
+      margin-top: 4px;
+    }
+
+    .stat-passed .stat-value {
+      color: var(--color-success);
+    }
+
+    .stat-failed .stat-value {
+      color: var(--color-danger);
+    }
+
+    .test-details {
+      padding: 24px;
+    }
+
+    .test-details h3 {
+      font-size: 16px;
+      margin-bottom: 16px;
+      color: var(--color-text);
+    }
+
+    .test-list {
+      list-style: none;
+    }
+
+    .test-item {
+      display: flex;
+      align-items: flex-start;
+      padding: 12px 16px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      transition: background 0.2s;
+    }
+
+    .test-item:hover {
+      background: var(--color-bg);
+    }
+
+    .test-passed {
+      border-left: 3px solid var(--color-success);
+    }
+
+    .test-failed {
+      border-left: 3px solid var(--color-danger);
+      background: #fef0f0;
+    }
+
+    .test-icon {
+      font-size: 16px;
+      margin-right: 12px;
+      flex-shrink: 0;
+    }
+
+    .test-name {
+      flex: 1;
+      font-size: 14px;
+      word-break: break-word;
+    }
+
+    .test-error {
+      display: block;
+      font-size: 12px;
+      color: var(--color-danger);
+      margin-top: 4px;
+      padding: 8px;
+      background: #fff5f5;
+      border-radius: 4px;
+      width: 100%;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--color-text-secondary);
+    }
+
+    .empty-state .icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+    }
+
+    .console-output {
+      background: #1e1e1e;
+      color: #d4d4d4;
+      padding: 20px;
+      border-radius: 8px;
+      margin-top: 24px;
+      font-family: 'Consolas', 'Monaco', monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .console-output pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    .loading {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 1s ease-in-out infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .progress-bar {
+      height: 4px;
+      background: var(--color-border);
+      border-radius: 2px;
+      margin-top: 16px;
+      overflow: hidden;
+    }
+
+    .progress-bar-inner {
+      height: 100%;
+      background: var(--color-primary);
+      transition: width 0.3s;
+      border-radius: 2px;
+    }
+
+    @media (max-width: 600px) {
+      .controls {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .status-text {
+        margin-left: 0;
+        text-align: center;
+      }
+
+      .summary-stats {
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🧪 单元测试 - 全覆盖</h1>
+      <p>excel办公用品统计分析系统 - 所有功能模块测试</p>
+      <p style="margin-top: 8px; font-size: 12px; opacity: 0.8;">
+        覆盖模块: ExcelHandler | StatisticsModule | Loading | Modal | Table | Upload | ChartManager | Message | ExportModule
+      </p>
+    </div>
+
+    <div class="controls">
+      <button id="runTests" class="btn btn-primary">
+        ▶ 运行所有测试
+      </button>
+      <button id="clearResults" class="btn btn-success">
+        🗑 清除结果
+      </button>
+      <span id="statusText" class="status-text">点击按钮开始测试</span>
+    </div>
+
+    <div id="resultsContainer" class="results-container">
+      <div class="empty-state">
+        <div class="icon">📋</div>
+        <p>尚未运行测试</p>
+        <p style="font-size: 12px; margin-top: 8px;">点击"运行所有测试"按钮开始</p>
+      </div>
+    </div>
+
+    <div id="consoleOutput" class="console-output" style="display: none;">
+      <pre id="consoleContent"></pre>
+    </div>
+  </div>
+
+  <!-- 加载第三方库 -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+
+  <!-- 加载核心模块 -->
+  <script src="../js/utils/excel.js?v=20250701"></script>
+  <script src="../js/utils/chart.js?v=20250701"></script>
+  <script src="../js/utils/message.js?v=20250701"></script>
+  <script src="../js/modules/statistics.js?v=20250701"></script>
+  <script src="../js/modules/export.js?v=20250701"></script>
+  <script src="../js/components/loading.js?v=20250701"></script>
+  <script src="../js/components/modal.js?v=20250701"></script>
+  <script src="../js/components/table.js?v=20250701"></script>
+  <script src="../js/components/upload.js?v=20250701"></script>
+
+  <!-- 加载测试框架和测试用例 -->
+  <script src="test-framework.js?v=20250701"></script>
+  <script src="test-excel.js?v=20250701"></script>
+  <script src="test-statistics.js?v=20250701"></script>
+  <script src="test-components.js?v=20250701"></script>
+  <script src="test-chart.js?v=20250701"></script>
+  <script src="test-export.js?v=20250701"></script>
+
+  <script>
+    // 拦截console.log以显示在页面上
+    const originalLog = console.log;
+    const originalError = console.error;
+    const consoleContent = document.getElementById('consoleContent');
+    const consoleOutput = document.getElementById('consoleOutput');
+
+    let consoleBuffer = '';
+
+    console.log = function(...args) {
+      originalLog.apply(console, args);
+      consoleBuffer += args.map(arg =>
+        typeof arg === 'object' ? JSON.stringify(arg, null, 2) : String(arg)
+      ).join(' ') + '\n';
+      consoleContent.textContent = consoleBuffer;
+    };
+
+    console.error = function(...args) {
+      originalError.apply(console, args);
+      consoleBuffer += '❌ ' + args.map(arg =>
+        typeof arg === 'object' ? JSON.stringify(arg, null, 2) : String(arg)
+      ).join(' ') + '\n';
+      consoleContent.textContent = consoleBuffer;
+    };
+
+    // 运行测试
+    document.getElementById('runTests').addEventListener('click', async function() {
+      const btn = this;
+      const statusText = document.getElementById('statusText');
+      const resultsContainer = document.getElementById('resultsContainer');
+
+      // 重置
+      consoleBuffer = '';
+      consoleContent.textContent = '';
+      consoleOutput.style.display = 'block';
+
+      // 禁用按钮
+      btn.disabled = true;
+      btn.innerHTML = '<span class="loading"></span> 运行中...';
+      statusText.textContent = '正在运行测试...';
+
+      try {
+        // 创建测试实例
+        const testRunner = new TestFramework();
+
+        // 注册测试用例
+        console.log('\n📦 注册测试模块...\n');
+
+        if (typeof registerExcelTests === 'function') {
+          console.log('✅ 注册 ExcelHandler 测试');
+          registerExcelTests(testRunner);
+        }
+        if (typeof registerStatisticsTests === 'function') {
+          console.log('✅ 注册 StatisticsModule 测试');
+          registerStatisticsTests(testRunner);
+        }
+        if (typeof registerComponentTests === 'function') {
+          console.log('✅ 注册 UI组件 测试 (Loading, Modal, Table, Upload)');
+          registerComponentTests(testRunner);
+        }
+        if (typeof registerChartTests === 'function') {
+          console.log('✅ 注册 ChartManager 测试');
+          registerChartTests(testRunner);
+        }
+        if (typeof registerExportTests === 'function') {
+          console.log('✅ 注册 ExportModule 测试');
+          registerExportTests(testRunner);
+        }
+
+        console.log('\n🚀 开始运行所有测试...\n');
+
+        // 运行测试
+        const results = await testRunner.runAll();
+
+        // 显示结果
+        resultsContainer.innerHTML = testRunner.getHTMLReport();
+        statusText.textContent = `测试完成: ${results.passed}/${results.total} 通过`;
+
+      } catch (error) {
+        console.error('测试运行出错:', error);
+        statusText.textContent = '测试运行出错';
+        resultsContainer.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">❌</div>
+            <p>测试运行出错</p>
+            <p style="font-size: 12px; margin-top: 8px; color: var(--color-danger);">${error.message}</p>
+          </div>
+        `;
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '▶ 运行所有测试';
+      }
+    });
+
+    // 清除结果
+    document.getElementById('clearResults').addEventListener('click', function() {
+      document.getElementById('resultsContainer').innerHTML = `
+        <div class="empty-state">
+          <div class="icon">📋</div>
+          <p>尚未运行测试</p>
+          <p style="font-size: 12px; margin-top: 8px;">点击"运行所有测试"按钮开始</p>
+        </div>
+      `;
+      consoleBuffer = '';
+      consoleContent.textContent = '';
+      consoleOutput.style.display = 'none';
+      document.getElementById('statusText').textContent = '点击按钮开始测试';
+    });
+  </script>
+</body>
+</html>
