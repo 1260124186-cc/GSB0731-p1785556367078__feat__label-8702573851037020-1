@@ -22,6 +22,7 @@ class FileUpload {
       limit = 1,
       beforeUpload = null,
       onSuccess = null,
+      onBatchSuccess = null,
       onError = null,
       onChange = null,
       onExceed = null,
@@ -38,7 +39,7 @@ class FileUpload {
     const files = [];
 
     // 创建上传区域HTML
-    container.innerHTML = this.createUploadHTML(id, { accept, drag });
+    container.innerHTML = this.createUploadHTML(id, { accept, drag, multiple });
 
     // 获取元素
     const inputEl = container.querySelector(`#${id}_input`);
@@ -53,7 +54,7 @@ class FileUpload {
       dropArea,
       fileListEl,
       files,
-      options: { accept, multiple, drag, limit, beforeUpload, onSuccess, onError, onChange, onExceed, onRemove }
+      options: { accept, multiple, drag, limit, beforeUpload, onSuccess, onBatchSuccess, onError, onChange, onExceed, onRemove }
     };
 
     // 绑定事件
@@ -66,6 +67,7 @@ class FileUpload {
       id,
       getFiles: () => [...instance.files],
       clearFiles: () => this.clearFiles(id),
+      removeFile: (uid) => this.removeFile(id, uid),
       submit: () => this.submit(id),
       reset: () => this.reset(id),
       destroy: () => this.destroy(id)
@@ -75,15 +77,16 @@ class FileUpload {
   /**
    * 创建上传区域HTML
    */
-  createUploadHTML(id, { accept, drag }) {
+  createUploadHTML(id, { accept, drag, multiple }) {
+    const hint = multiple ? '支持多文件上传，可来自不同月份/批次' : '仅支持单个文件上传';
     return `
-      <input type="file" id="${id}_input" accept="${accept}" style="display: none;">
+      <input type="file" id="${id}_input" accept="${accept}" ${multiple ? 'multiple' : ''} style="display: none;">
       ${drag ? `
         <div class="upload-area">
           <div class="upload-area__icon">📁</div>
           <div class="upload-area__title">将文件拖到此处，或 <em>点击上传</em></div>
           <div class="upload-area__subtitle">支持 Excel 文件格式 (.xlsx, .xls, .csv)</div>
-          <div class="upload-area__hint">仅支持单个文件上传</div>
+          <div class="upload-area__hint">${hint}</div>
         </div>
       ` : `
         <button type="button" class="el-button el-button--primary upload-btn">
@@ -161,7 +164,7 @@ class FileUpload {
    */
   handleFiles(instance, fileList) {
     const { options, files } = instance;
-    const { limit, beforeUpload, onSuccess, onError, onChange, onExceed, accept } = options;
+    const { limit, beforeUpload, onSuccess, onBatchSuccess, onError, onChange, onExceed, accept } = options;
 
     // 检查文件数量限制
     if (limit && files.length + fileList.length > limit) {
@@ -172,6 +175,8 @@ class FileUpload {
       }
       return;
     }
+
+    const addedFiles = [];
 
     for (const file of fileList) {
       // 检查文件类型
@@ -188,7 +193,8 @@ class FileUpload {
         }
         if (result instanceof Promise) {
           result.then(() => {
-            this.addFile(instance, file);
+            const fi = this.addFile(instance, file, true);
+            if (fi) addedFiles.push(fi);
           }).catch(() => {
             // 上传被取消
           });
@@ -196,7 +202,18 @@ class FileUpload {
         }
       }
 
-      this.addFile(instance, file);
+      const fi = this.addFile(instance, file, true);
+      if (fi) addedFiles.push(fi);
+    }
+
+    // 批量回调：多选文件时只触发一次
+    if (addedFiles.length > 0) {
+      if (typeof onBatchSuccess === 'function') {
+        onBatchSuccess(addedFiles, instance.files);
+      } else if (typeof onSuccess === 'function') {
+        // 向后兼容：对每个添加的文件触发 onSuccess
+        addedFiles.forEach(fi => onSuccess(fi, instance.files));
+      }
     }
   }
 
@@ -225,9 +242,9 @@ class FileUpload {
   /**
    * 添加文件
    */
-  addFile(instance, file) {
+  addFile(instance, file, suppressCallback) {
     const { files, options } = instance;
-    const { onChange, onSuccess } = options;
+    const { onChange } = options;
 
     // 创建文件对象
     const fileInfo = {
@@ -249,14 +266,20 @@ class FileUpload {
     // 更新文件列表UI
     this.updateFileList(instance);
 
-    // 触发回调
+    // 触发onChange（不受suppress影响）
     if (typeof onChange === 'function') {
       onChange(fileInfo, files);
     }
 
-    if (typeof onSuccess === 'function') {
-      onSuccess(fileInfo, files);
+    // 批量模式下不单独触发onSuccess，由handleFiles统一回调
+    if (!suppressCallback) {
+      const { onSuccess } = options;
+      if (typeof onSuccess === 'function') {
+        onSuccess(fileInfo, files);
+      }
     }
+
+    return fileInfo;
   }
 
   /**
@@ -268,22 +291,21 @@ class FileUpload {
 
     if (files.length === 0) {
       fileListEl.innerHTML = '';
-      // 恢复上传区域原始内容
       if (dropArea) {
         dropArea.style.display = '';
         dropArea.classList.remove('has-file');
-        // 恢复原始上传提示内容
+        const isMultiple = instance.options.multiple;
+        const hint = isMultiple ? '支持多文件上传，可来自不同月份/批次' : '仅支持单个文件上传';
         dropArea.innerHTML = `
           <div class="upload-area__icon">📁</div>
-          <div class="upload-area__title">将 Excel 文件拖拽到此处</div>
-          <div class="upload-area__subtitle">或点击选择文件</div>
-          <div class="upload-area__hint">支持 .xlsx, .xls, .csv 格式</div>
+          <div class="upload-area__title">将文件拖到此处，或 <em>点击上传</em></div>
+          <div class="upload-area__subtitle">支持 Excel 文件格式 (.xlsx, .xls, .csv)</div>
+          <div class="upload-area__hint">${hint}</div>
         `;
       }
       return;
     }
 
-    // 单文件模式：在上传区域内显示文件信息，保持高度不变
     if (instance.options.limit === 1 && dropArea) {
       dropArea.classList.add('has-file');
       dropArea.innerHTML = `
@@ -297,8 +319,7 @@ class FileUpload {
         </div>
         <div class="upload-area__hint">点击此区域可重新选择文件</div>
       `;
-      
-      // 绑定删除事件
+
       const removeBtn = dropArea.querySelector('[data-action="remove"]');
       if (removeBtn) {
         removeBtn.addEventListener('click', (e) => {
@@ -307,6 +328,32 @@ class FileUpload {
           this.confirmRemoveFile(instance, uid, files[0].name);
         });
       }
+    } else if (instance.options.limit > 1 || instance.options.multiple) {
+      if (dropArea) {
+        dropArea.style.display = '';
+        dropArea.classList.remove('has-file');
+      }
+      fileListEl.innerHTML = files.map(f => `
+        <div class="upload-file-item" data-uid="${f.uid}" style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border:1px solid #ebeef5;border-radius:6px;margin-top:8px;background:#fafafa;">
+          <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
+            <span style="font-size:18px;">📄</span>
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:13px;color:#303133;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHtml(f.name)}</div>
+              <div style="font-size:12px;color:#909399;">${this.formatFileSize(f.size)} · 已就绪</div>
+            </div>
+          </div>
+          <button type="button" class="el-button el-button--danger el-button--small" data-action="remove-multi" data-uid="${f.uid}" style="margin-left:10px;">移除</button>
+        </div>
+      `).join('');
+
+      fileListEl.querySelectorAll('[data-action="remove-multi"]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const uid = btn.dataset.uid;
+          const f = files.find(x => x.uid === uid);
+          if (f) this.removeFile(instance, uid);
+        });
+      });
     }
   }
 
@@ -341,42 +388,42 @@ class FileUpload {
         </div>
       </div>
     `;
-    
+
     document.body.appendChild(overlay);
     document.body.style.overflow = 'hidden';
-    
+
     // 显示弹窗
     requestAnimationFrame(() => {
       overlay.classList.add('is-visible');
     });
-    
+
     // 关闭弹窗函数
     const closeDialog = () => {
       overlay.classList.remove('is-visible');
       document.body.style.overflow = '';
       setTimeout(() => overlay.remove(), 300);
     };
-    
+
     // 绑定事件
     const confirmBtn = overlay.querySelector('[data-action="confirm"]');
     const cancelBtns = overlay.querySelectorAll('[data-action="cancel"]');
-    
+
     confirmBtn.addEventListener('click', () => {
       closeDialog();
       this.removeFile(instance, uid);
     });
-    
+
     cancelBtns.forEach(btn => {
       btn.addEventListener('click', closeDialog);
     });
-    
+
     // 点击遮罩关闭
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) {
         closeDialog();
       }
     });
-    
+
     // ESC关闭
     const escHandler = (e) => {
       if (e.key === 'Escape') {

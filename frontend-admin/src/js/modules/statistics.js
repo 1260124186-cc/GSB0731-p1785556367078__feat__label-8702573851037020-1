@@ -10,6 +10,9 @@ class StatisticsModule {
     this.departmentQuantityData = null;
     this.categoryData = null;
     this.monthlyData = null;
+    this.batchCompareData = null;
+    this.budgetAlertsData = null;
+    this.anomalyData = null;
   }
 
   /**
@@ -417,6 +420,300 @@ class StatisticsModule {
   }
 
   /**
+   * 基于标准记录执行完整分析（多文件导入统一入口）
+   * @param {Array} records - 标准记录数组
+   * @param {Object} options - { batchGroupBy, budgets, budgetThresholds, anomalies }
+   */
+  analyzeRecords(records, options = {}) {
+    if (!records || records.length === 0) {
+      throw new Error('没有可分析的数据');
+    }
+
+    this.departmentAmountData = this.recordsDepartmentAmount(records);
+    this.departmentQuantityData = this.recordsDepartmentQuantity(records);
+    this.categoryData = this.recordsCategoryData(records);
+    this.monthlyData = this.recordsMonthlyData(records);
+
+    const summary = this.recordsSummary(records);
+
+    this.batchCompareData = this.analyzeBatchCompare(records, options.batchGroupBy || 'source');
+    this.budgetAlertsData = this.analyzeBudgetAlerts(
+      records,
+      options.budgets || {},
+      options.budgetThresholds || DataContract.DEFAULT_BUDGET_THRESHOLDS
+    );
+    this.anomalyData = options.anomalies || null;
+
+    this.analysisResult = {
+      departmentAmount: this.departmentAmountData,
+      departmentQuantity: this.departmentQuantityData,
+      categoryData: this.categoryData,
+      monthlyData: this.monthlyData,
+      summary,
+      colMapping: null,
+      totalRows: records.length,
+      batchCompare: this.batchCompareData,
+      budgetAlerts: this.budgetAlertsData,
+      anomalies: this.anomalyData
+    };
+
+    return this.analysisResult;
+  }
+
+  recordsDepartmentAmount(records) {
+    const map = {};
+    for (const r of records) {
+      const dept = r.department;
+      if (!dept) continue;
+      const amount = this.resolveAmount(r);
+      if (!map[dept]) map[dept] = { amount: 0, count: 0 };
+      map[dept].amount += amount;
+      map[dept].count += 1;
+    }
+    return this.sortedGroupResult(map, 'amount', 'name');
+  }
+
+  recordsDepartmentQuantity(records) {
+    const map = {};
+    for (const r of records) {
+      const dept = r.department;
+      if (!dept) continue;
+      if (!map[dept]) map[dept] = { quantity: 0, count: 0 };
+      map[dept].quantity += (r.quantity || 0);
+      map[dept].count += 1;
+    }
+    return this.sortedGroupResult(map, 'quantity', 'name');
+  }
+
+  recordsCategoryData(records) {
+    const map = {};
+    for (const r of records) {
+      const cat = r.category || r.itemName;
+      if (!cat) continue;
+      const amount = this.resolveAmount(r);
+      if (!map[cat]) map[cat] = { amount: 0, quantity: 0, count: 0 };
+      map[cat].amount += amount;
+      map[cat].quantity += (r.quantity || 0);
+      map[cat].count += 1;
+    }
+    const entries = Object.entries(map)
+      .map(([name, data]) => ({ name, ...data }))
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 15);
+    const total = entries.reduce((s, e) => s + e.amount, 0);
+    return {
+      labels: entries.map(e => e.name),
+      values: entries.map(e => Math.round(e.amount * 100) / 100),
+      details: entries.map(e => ({
+        name: e.name,
+        amount: Math.round(e.amount * 100) / 100,
+        quantity: e.quantity,
+        count: e.count,
+        percentage: total > 0 ? ((e.amount / total) * 100).toFixed(2) : '0.00'
+      })),
+      total: Math.round(total * 100) / 100
+    };
+  }
+
+  recordsMonthlyData(records) {
+    const map = {};
+    for (const r of records) {
+      const month = r.month;
+      if (!month) continue;
+      const amount = this.resolveAmount(r);
+      if (!map[month]) map[month] = { amount: 0, count: 0 };
+      map[month].amount += amount;
+      map[month].count += 1;
+    }
+    const sorted = Object.keys(map).sort();
+    return {
+      labels: sorted,
+      values: sorted.map(m => Math.round(map[m].amount * 100) / 100),
+      details: sorted.map(m => ({
+        month: m,
+        amount: Math.round(map[m].amount * 100) / 100,
+        count: map[m].count
+      }))
+    };
+  }
+
+  recordsSummary(records) {
+    let totalAmount = 0, totalQuantity = 0;
+    const departments = new Set(), categories = new Set();
+    for (const r of records) {
+      totalAmount += this.resolveAmount(r);
+      totalQuantity += (r.quantity || 0);
+      if (r.department) departments.add(r.department);
+      const cat = r.category || r.itemName;
+      if (cat) categories.add(cat);
+    }
+    const totalItems = records.length;
+    return {
+      totalAmount: Math.round(totalAmount * 100) / 100,
+      totalQuantity,
+      totalItems,
+      departmentCount: departments.size,
+      categoryCount: categories.size,
+      avgAmountPerItem: totalItems > 0 ? Math.round((totalAmount / totalItems) * 100) / 100 : 0,
+      avgQuantityPerItem: totalItems > 0 ? Math.round((totalQuantity / totalItems) * 100) / 100 : 0
+    };
+  }
+
+  sortedGroupResult(map, valueKey, nameKey) {
+    const entries = Object.entries(map)
+      .map(([name, data]) => ({ [nameKey]: name, ...data }))
+      .sort((a, b) => b[valueKey] - a[valueKey]);
+    const total = entries.reduce((s, e) => s + e[valueKey], 0);
+    const labels = entries.map(e => e[nameKey]);
+    const values = entries.map(e => Math.round(e[valueKey] * 100) / 100);
+    const details = entries.map(e => {
+      const item = { [nameKey]: e[nameKey], [valueKey]: Math.round(e[valueKey] * 100) / 100, count: e.count };
+      item.percentage = total > 0 ? ((e[valueKey] / total) * 100).toFixed(2) : '0.00';
+      return item;
+    });
+    return { labels, values, details, total: Math.round(total * 100) / 100 };
+  }
+
+  resolveAmount(r) {
+    if (r.amount !== null && r.amount !== undefined && !isNaN(r.amount) && r.amount !== 0) {
+      return r.amount;
+    }
+    if (r.quantity !== null && r.unitPrice !== null && !isNaN(r.quantity) && !isNaN(r.unitPrice)) {
+      return r.quantity * r.unitPrice;
+    }
+    return r.amount || 0;
+  }
+
+  /**
+   * 多批次对比分析
+   * @param {Array} records - 标准记录
+   * @param {string} groupBy - 分组字段：source / batchNote / dataVersion / month / fileId
+   */
+  analyzeBatchCompare(records, groupBy = 'source') {
+    const groups = {};
+
+    for (const r of records) {
+      let key = r[groupBy];
+      if (groupBy === 'fileId') key = r._fileId;
+      if (!key) key = '未分组';
+      const label = groupBy === 'fileId' ? (r._fileName || key) : key;
+
+      if (!groups[key]) {
+        groups[key] = {
+          key,
+          label,
+          fileIds: new Set(),
+          totalAmount: 0,
+          totalQuantity: 0,
+          recordCount: 0,
+          byDept: {},
+          byMonth: {},
+          byCategory: {}
+        };
+      }
+      const g = groups[key];
+      g.fileIds.add(r._fileId);
+      const amount = this.resolveAmount(r);
+      g.totalAmount += amount;
+      g.totalQuantity += (r.quantity || 0);
+      g.recordCount += 1;
+
+      if (r.department) g.byDept[r.department] = (g.byDept[r.department] || 0) + amount;
+      if (r.month) g.byMonth[r.month] = (g.byMonth[r.month] || 0) + amount;
+      const cat = r.category || r.itemName;
+      if (cat) g.byCategory[cat] = (g.byCategory[cat] || 0) + amount;
+    }
+
+    const groupList = Object.values(groups).map(g => ({
+      key: g.key,
+      label: g.label,
+      fileIds: Array.from(g.fileIds),
+      totalAmount: Math.round(g.totalAmount * 100) / 100,
+      totalQuantity: g.totalQuantity,
+      recordCount: g.recordCount,
+      byDept: g.byDept,
+      byMonth: g.byMonth,
+      byCategory: g.byCategory
+    })).sort((a, b) => b.totalAmount - a.totalAmount);
+
+    const allDepts = new Set();
+    const allMonths = new Set();
+    groupList.forEach(g => {
+      Object.keys(g.byDept).forEach(d => allDepts.add(d));
+      Object.keys(g.byMonth).forEach(m => allMonths.add(m));
+    });
+
+    const deptMatrix = {};
+    for (const dept of allDepts) {
+      deptMatrix[dept] = {};
+      groupList.forEach(g => {
+        deptMatrix[dept][g.key] = Math.round((g.byDept[dept] || 0) * 100) / 100;
+      });
+    }
+
+    const monthMatrix = {};
+    for (const month of Array.from(allMonths).sort()) {
+      monthMatrix[month] = {};
+      groupList.forEach(g => {
+        monthMatrix[month][g.key] = Math.round((g.byMonth[month] || 0) * 100) / 100;
+      });
+    }
+
+    return {
+      groupBy,
+      groups: groupList,
+      labels: groupList.map(g => g.label),
+      deptMatrix,
+      monthMatrix,
+      departments: Array.from(allDepts),
+      months: Array.from(allMonths).sort()
+    };
+  }
+
+  /**
+   * 部门预算占用提醒
+   */
+  analyzeBudgetAlerts(records, budgets, thresholds) {
+    const t = Object.assign({}, DataContract.DEFAULT_BUDGET_THRESHOLDS, thresholds || {});
+    const used = {};
+    for (const r of records) {
+      if (!r.department) continue;
+      used[r.department] = (used[r.department] || 0) + this.resolveAmount(r);
+    }
+
+    const allDepts = new Set([...Object.keys(budgets || {}), ...Object.keys(used)]);
+    const items = Array.from(allDepts).map(dept => {
+      const budget = (budgets && budgets[dept]) || 0;
+      const usedAmount = Math.round((used[dept] || 0) * 100) / 100;
+      const remaining = Math.round((budget - usedAmount) * 100) / 100;
+      const usageRate = budget > 0 ? usedAmount / budget : 0;
+      let level = 'ok';
+      if (budget > 0) {
+        if (usageRate >= t.danger) level = 'danger';
+        else if (usageRate >= t.warning) level = 'warning';
+      } else {
+        level = 'unset';
+      }
+      return {
+        department: dept,
+        budget,
+        used: usedAmount,
+        remaining,
+        usageRate: Math.round(usageRate * 10000) / 100,
+        level
+      };
+    }).sort((a, b) => b.usageRate - a.usageRate);
+
+    return {
+      thresholds: t,
+      items,
+      hasBudgets: Object.keys(budgets || {}).length > 0,
+      overBudgetCount: items.filter(i => i.level === 'danger').length,
+      warningCount: items.filter(i => i.level === 'warning').length
+    };
+  }
+
+  /**
    * 获取分析结果
    */
   getResult() {
@@ -429,55 +726,88 @@ class StatisticsModule {
   generateReportData() {
     if (!this.analysisResult) return null;
 
-    const { departmentAmount, departmentQuantity, categoryData, summary } = this.analysisResult;
+    const { departmentAmount, departmentQuantity, categoryData, summary,
+      monthlyData, batchCompare, budgetAlerts, anomalies } = this.analysisResult;
 
-    return {
-      sheets: [
-        {
-          name: '汇总统计',
-          headers: ['统计项', '数值'],
-          data: [
-            ['采购总金额', `¥${summary.totalAmount.toLocaleString()}`],
-            ['采购总数量', summary.totalQuantity],
-            ['采购记录数', summary.totalItems],
-            ['涉及部门数', summary.departmentCount],
-            ['物品种类数', summary.categoryCount],
-            ['平均每项金额', `¥${summary.avgAmountPerItem.toLocaleString()}`]
-          ]
-        },
-        {
-          name: '部门金额统计',
-          headers: ['部门', '采购金额', '采购次数', '占比'],
-          data: departmentAmount.details.map(d => [
-            d.name,
-            d.amount,
-            d.count,
-            `${d.percentage}%`
+    const sheets = [
+      {
+        name: '汇总统计',
+        headers: ['统计项', '数值'],
+        data: [
+          ['采购总金额', `¥${summary.totalAmount.toLocaleString()}`],
+          ['采购总数量', summary.totalQuantity],
+          ['采购记录数', summary.totalItems],
+          ['涉及部门数', summary.departmentCount],
+          ['物品种类数', summary.categoryCount],
+          ['平均每项金额', `¥${summary.avgAmountPerItem.toLocaleString()}`]
+        ]
+      },
+      {
+        name: '部门金额统计',
+        headers: ['部门', '采购金额', '采购次数', '占比'],
+        data: departmentAmount.details.map(d => [d.name, d.amount, d.count, `${d.percentage}%`])
+      },
+      {
+        name: '部门数量统计',
+        headers: ['部门', '采购数量', '采购次数', '占比'],
+        data: departmentQuantity.details.map(d => [d.name, d.quantity, d.count, `${d.percentage}%`])
+      },
+      {
+        name: '物品分类统计',
+        headers: ['物品名称', '采购金额', '采购数量', '采购次数', '占比'],
+        data: categoryData.details.map(d => [d.name, d.amount, d.quantity, d.count, `${d.percentage}%`])
+      }
+    ];
+
+    if (monthlyData && monthlyData.details && monthlyData.details.length > 0) {
+      sheets.push({
+        name: '月度趋势',
+        headers: ['月份', '采购金额', '采购次数'],
+        data: monthlyData.details.map(d => [d.month, d.amount, d.count])
+      });
+    }
+
+    if (batchCompare && batchCompare.groups && batchCompare.groups.length > 0) {
+      sheets.push({
+        name: '多批次对比',
+        headers: ['批次', '记录数', '采购金额', '采购数量'],
+        data: batchCompare.groups.map(g => [g.label, g.recordCount, g.totalAmount, g.totalQuantity])
+      });
+      if (batchCompare.departments.length > 0) {
+        sheets.push({
+          name: '批次-部门金额矩阵',
+          headers: ['部门', ...batchCompare.groups.map(g => g.label)],
+          data: batchCompare.departments.map(dept => [
+            dept,
+            ...batchCompare.groups.map(g => batchCompare.deptMatrix[dept][g.key] || 0)
           ])
-        },
-        {
-          name: '部门数量统计',
-          headers: ['部门', '采购数量', '采购次数', '占比'],
-          data: departmentQuantity.details.map(d => [
-            d.name,
-            d.quantity,
-            d.count,
-            `${d.percentage}%`
-          ])
-        },
-        {
-          name: '物品分类统计',
-          headers: ['物品名称', '采购金额', '采购数量', '采购次数', '占比'],
-          data: categoryData.details.map(d => [
-            d.name,
-            d.amount,
-            d.quantity,
-            d.count,
-            `${d.percentage}%`
-          ])
-        }
-      ]
-    };
+        });
+      }
+    }
+
+    if (budgetAlerts && budgetAlerts.items && budgetAlerts.items.length > 0) {
+      sheets.push({
+        name: '部门预算占用',
+        headers: ['部门', '预算金额', '已用金额', '剩余金额', '占用率', '状态'],
+        data: budgetAlerts.items.map(i => {
+          const levelMap = { ok: '正常', warning: '预警', danger: '超预算', unset: '未设置预算' };
+          return [i.department, i.budget, i.used, i.remaining, `${i.usageRate}%`, levelMap[i.level] || i.level];
+        })
+      });
+    }
+
+    if (anomalies && anomalies.anomalies && anomalies.anomalies.length > 0) {
+      sheets.push({
+        name: '异常记录',
+        headers: ['来源文件', '行号', '异常级别', '异常类型', '说明', '部门', '物品名称', '数量', '金额', '日期'],
+        data: anomalies.anomalies.map(a => [
+          a.fileName, a.rowIndex, a.level, a.code, a.message,
+          a.record.department, a.record.itemName, a.record.quantity, a.record.amount, a.record.date
+        ])
+      });
+    }
+
+    return { sheets };
   }
 
   /**
@@ -489,6 +819,9 @@ class StatisticsModule {
     this.departmentQuantityData = null;
     this.categoryData = null;
     this.monthlyData = null;
+    this.batchCompareData = null;
+    this.budgetAlertsData = null;
+    this.anomalyData = null;
   }
 }
 

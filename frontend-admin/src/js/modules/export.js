@@ -235,6 +235,200 @@ class ExportModule {
   }
 
   /**
+   * 构建完整导出结果包
+   * @param {Object} context - { sourceFiles, analysisPlan, records, anomalies, statistics, chartIds }
+   * @returns {Object} 导出包结构
+   */
+  buildExportPackage(context) {
+    const { sourceFiles, analysisPlan, records, anomalies, statistics, chartIds } = context;
+    const result = statistics && (statistics.analysisResult || statistics.getResult ? statistics.getResult() : statistics);
+
+    const reportData = window.statisticsModule.generateReportData();
+    const sheets = reportData ? reportData.sheets : [];
+
+    const chartSnapshots = this.captureChartSnapshots(chartIds || []);
+    const exportedAt = new Date().toISOString();
+    const anomalyList = anomalies ? anomalies.anomalies : [];
+
+    const exportInfoSheet = {
+      name: '导出信息',
+      headers: ['项目', '内容'],
+      data: [
+        ['系统版本', DataContract.VERSION],
+        ['导出时间', new Date(exportedAt).toLocaleString('zh-CN')],
+        ['来源文件数', (sourceFiles || []).length],
+        ['记录总数', result && result.summary ? result.summary.totalItems : (records ? records.length : 0)],
+        ['异常记录数', anomalyList.length],
+        ['部门数', result && result.summary ? result.summary.departmentCount : 0],
+        ['物品种类数', result && result.summary ? result.summary.categoryCount : 0],
+        ['分析方案', analysisPlan ? analysisPlan.name : '默认方案'],
+        ['图表快照数', chartSnapshots.length]
+      ]
+    };
+    sheets.unshift(exportInfoSheet);
+
+    if (chartSnapshots.length > 0) {
+      sheets.push({
+        name: '图表快照清单',
+        headers: ['图表ID', '标题', '类型', '状态'],
+        data: chartSnapshots.map(s => [s.id, s.title, s.type, s.status])
+      });
+    }
+
+    const sourceFileSheet = {
+      name: '来源文件清单',
+      headers: ['文件名', '来源标签', '时间范围', '批次备注', '数据版本', '记录数', '导入时间'],
+      data: (sourceFiles || []).map(f => [
+        f.name, f.source, f.timeRange, f.batchNote, f.dataVersion, f.rowCount,
+        f.importedAt ? new Date(f.importedAt).toLocaleString('zh-CN') : ''
+      ])
+    };
+    sheets.push(sourceFileSheet);
+
+    if (analysisPlan) {
+      const summary = window.analysisPlanManager ?
+        window.analysisPlanManager.summarize(analysisPlan) : analysisPlan;
+      sheets.push({
+        name: '分析方案摘要',
+        headers: ['项目', '内容'],
+        data: [
+          ['方案名称', analysisPlan.name || ''],
+          ['方案说明', analysisPlan.description || ''],
+          ['更新时间', analysisPlan.updatedAt || ''],
+          ['预算部门数', summary.budgetCount || 0],
+          ['金额偏差阈值', analysisPlan.anomalyRules ?
+            (analysisPlan.anomalyRules.qtyAmountTolerance * 100) + '%' : '']
+        ]
+      });
+    }
+
+    const pkg = DataContract.createExportPackage({
+      exportedAt,
+      sourceFiles: sourceFiles || [],
+      analysisPlan: analysisPlan || null,
+      summary: result ? result.summary : null,
+      anomalies: anomalyList,
+      views: result ? {
+        departmentAmount: result.departmentAmount,
+        departmentQuantity: result.departmentQuantity,
+        categoryData: result.categoryData,
+        monthlyData: result.monthlyData,
+        batchCompare: result.batchCompare || null,
+        budgetAlerts: result.budgetAlerts || null
+      } : {},
+      chartSnapshots,
+      sheets
+    });
+
+    return pkg;
+  }
+
+  /**
+   * 捕获图表快照信息（Web 版可获取 base64 图片）
+   */
+  captureChartSnapshots(chartIds) {
+    const snapshots = [];
+    const titleMap = {
+      deptAmountBar: '各部门采购金额对比柱状图',
+      deptAmountPie: '各部门采购金额占比饼图',
+      deptQuantityBar: '各部门采购数量对比柱状图',
+      deptQuantityPie: '各部门采购数量占比饼图',
+      monthlyTrend: '月度采购金额趋势图',
+      categoryBar: '物品分类金额柱状图',
+      categoryPie: '物品分类金额占比饼图',
+      deptAmountBarDetail: '部门采购金额明细柱状图',
+      deptQuantityBarDetail: '部门采购数量明细柱状图',
+      batchCompareBar: '多批次金额对比图',
+      budgetBar: '部门预算占用图'
+    };
+
+    chartIds.forEach(id => {
+      const snapshot = {
+        id,
+        title: titleMap[id] || id,
+        type: id.includes('Pie') ? 'pie' : (id.includes('Line') || id === 'monthlyTrend' ? 'line' : 'bar'),
+        status: 'skipped',
+        image: null
+      };
+      try {
+        if (window.chartManager && typeof window.chartManager.getChartImage === 'function') {
+          const img = window.chartManager.getChartImage(id);
+          if (img) {
+            snapshot.status = 'rendered';
+            snapshot.image = img;
+          }
+        }
+      } catch (e) {
+        snapshot.status = 'error';
+      }
+      snapshots.push(snapshot);
+    });
+
+    return snapshots;
+  }
+
+  /**
+   * 导出完整结果包为 Excel（多工作表，Web/VBA 通用能力边界内）
+   */
+  exportPackageExcel(pkg, filename = '办公用品分析结果包.xlsx') {
+    if (!pkg || !pkg.sheets || pkg.sheets.length === 0) {
+      if (window.ElMessage) ElMessage.error('没有可导出的数据');
+      return;
+    }
+    try {
+      window.excelHandler.exportMultipleSheets(pkg.sheets, filename);
+      this.recordExport(filename, 'package-excel', pkg);
+    } catch (error) {
+      console.error('结果包导出失败:', error);
+      if (window.ElMessage) ElMessage.error('结果包导出失败: ' + error.message);
+    }
+  }
+
+  /**
+   * 导出完整结果包为 JSON（仅 Web 版支持，VBA 不支持 JSON）
+   */
+  exportPackageJSON(pkg, filename = '办公用品分析结果包.json') {
+    if (!pkg) {
+      if (window.ElMessage) ElMessage.error('没有可导出的数据');
+      return;
+    }
+    try {
+      const jsonStr = JSON.stringify(pkg, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = url;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(() => {
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }, 100);
+      this.recordExport(filename, 'package-json', pkg);
+      if (window.ElMessage) ElMessage.success('完整结果包(JSON)导出成功！');
+    } catch (error) {
+      console.error('JSON结果包导出失败:', error);
+      if (window.ElMessage) ElMessage.error('JSON结果包导出失败：' + error.message);
+    }
+  }
+
+  recordExport(filename, type, pkg) {
+    const record = {
+      filename,
+      timestamp: new Date().toISOString(),
+      type
+    };
+    if (pkg && pkg.sourceFiles) {
+      record.fileCount = pkg.sourceFiles.length;
+      record.totalRows = pkg.summary ? pkg.summary.totalItems : 0;
+      record.anomalyCount = pkg.anomalies ? pkg.anomalies.length : 0;
+    }
+    this.exportHistory.push(record);
+  }
+
+  /**
    * 获取导出历史
    */
   getExportHistory() {
