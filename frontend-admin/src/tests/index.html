@@ -342,6 +342,11 @@
   <script src="../js/utils/excel.js?v=20250701"></script>
   <script src="../js/utils/chart.js?v=20250701"></script>
   <script src="../js/utils/message.js?v=20250701"></script>
+  <script src="../js/modules/datacontract.js?v=20250701"></script>
+  <script src="../js/modules/columnmapper.js?v=20250701"></script>
+  <script src="../js/modules/ingest.js?v=20250701"></script>
+  <script src="../js/modules/anomaly.js?v=20250701"></script>
+  <script src="../js/modules/profile.js?v=20250701"></script>
   <script src="../js/modules/statistics.js?v=20250701"></script>
   <script src="../js/modules/export.js?v=20250701"></script>
   <script src="../js/components/loading.js?v=20250701"></script>
@@ -356,6 +361,11 @@
   <script src="test-components.js?v=20250701"></script>
   <script src="test-chart.js?v=20250701"></script>
   <script src="test-export.js?v=20250701"></script>
+  <script src="test-columnmapper.js?v=20250701"></script>
+  <script src="test-ingest.js?v=20250701"></script>
+  <script src="test-anomaly.js?v=20250701"></script>
+  <script src="test-profile.js?v=20250701"></script>
+  <script src="test-contract-export.js?v=20250701"></script>
 
   <script>
     // 拦截console.log以显示在页面上
@@ -424,6 +434,26 @@
         if (typeof registerExportTests === 'function') {
           console.log('✅ 注册 ExportModule 测试');
           registerExportTests(testRunner);
+        }
+        if (typeof registerColumnMapperTests === 'function') {
+          console.log('✅ 注册 ColumnMapper 测试');
+          registerColumnMapperTests(testRunner);
+        }
+        if (typeof registerIngestTests === 'function') {
+          console.log('✅ 注册 Ingest(多文件导入) 测试');
+          registerIngestTests(testRunner);
+        }
+        if (typeof registerAnomalyTests === 'function') {
+          console.log('✅ 注册 Anomaly(异常检查) 测试');
+          registerAnomalyTests(testRunner);
+        }
+        if (typeof registerProfileTests === 'function') {
+          console.log('✅ 注册 Profile(分析方案) 测试');
+          registerProfileTests(testRunner);
+        }
+        if (typeof registerContractExportTests === 'function') {
+          console.log('✅ 注册 数据契约+导出结果包 测试');
+          registerContractExportTests(testRunner);
         }
 
         console.log('\n🚀 开始运行所有测试...\n');
