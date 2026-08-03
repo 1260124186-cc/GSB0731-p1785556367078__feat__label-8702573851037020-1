@@ -72,19 +72,54 @@ class ExcelHandler {
   }
 
   /**
-   * 清洗数据 - 移除空白行
-   * @param {Array} data - 原始数据
-   * @returns {Array} 清洗后的数据
+   * 无状态解析单个文件（供多文件导入使用，不修改实例状态）
+   * @param {File} file - 文件对象
+   * @returns {Promise<Object>}
    */
-  cleanData(data) {
-    if (!data || data.length === 0) return [];
-    
-    // 找到表头行（第一个非空行）
+  static async parseFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array', codepage: 65001, raw: false });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          const rawData = XLSX.utils.sheet_to_json(worksheet, {
+            header: 1, defval: '', blankrows: true
+          });
+          const { headers, cleanedData, headerIndex } = ExcelHandler.extractHeadersAndClean(rawData);
+          resolve({
+            success: true,
+            sheetNames: workbook.SheetNames,
+            rawData,
+            cleanedData,
+            headers,
+            headerIndex,
+            rowCount: cleanedData.length,
+            colCount: headers.length
+          });
+        } catch (error) {
+          reject({ success: false, error: error.message });
+        }
+      };
+      reader.onerror = () => reject({ success: false, error: '文件读取失败' });
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  /**
+   * 从原始二维数据中提取表头并清洗空白行（纯函数，供实例和静态方法共用）
+   */
+  static extractHeadersAndClean(data) {
+    if (!data || data.length === 0) {
+      return { headers: [], cleanedData: [], headerIndex: 0 };
+    }
+
     let headerIndex = 0;
     for (let i = 0; i < data.length; i++) {
       const row = data[i];
       if (row && row.some(cell => cell !== '' && cell !== null && cell !== undefined)) {
-        // 检查是否是有效的表头行（包含多个非空单元格）
         const nonEmptyCells = row.filter(cell => cell !== '' && cell !== null && cell !== undefined);
         if (nonEmptyCells.length >= 2) {
           headerIndex = i;
@@ -92,23 +127,29 @@ class ExcelHandler {
         }
       }
     }
-    
-    // 提取表头
-    this.headers = data[headerIndex].map((header, index) => {
-      return header || `列${index + 1}`;
-    });
-    
-    // 过滤数据行（移除空白行）
+
+    const headers = (data[headerIndex] || []).map((header, index) => header || `列${index + 1}`);
+
     const cleanedRows = [];
     for (let i = headerIndex + 1; i < data.length; i++) {
       const row = data[i];
-      // 检查行是否有有效数据
       if (row && row.some(cell => cell !== '' && cell !== null && cell !== undefined)) {
         cleanedRows.push(row);
       }
     }
-    
-    return cleanedRows;
+
+    return { headers, cleanedData: cleanedRows, headerIndex };
+  }
+
+  /**
+   * 清洗数据 - 移除空白行
+   * @param {Array} data - 原始数据
+   * @returns {Array} 清洗后的数据
+   */
+  cleanData(data) {
+    const { headers, cleanedData } = ExcelHandler.extractHeadersAndClean(data);
+    this.headers = headers;
+    return cleanedData;
   }
 
   /**

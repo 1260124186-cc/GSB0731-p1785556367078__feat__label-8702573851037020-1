@@ -66,7 +66,17 @@
 
       <!-- 操作面板 -->
       <section class="action-panel">
-        <div class="action-panel__title">上传采购数据文件</div>
+        <div class="action-panel__title">
+          上传采购数据文件
+          <span style="float:right; font-size:13px; font-weight:normal;">
+            <label style="color:#909399;">分析方案：</label>
+            <select id="planSelect" style="height:32px; padding:0 8px; border:1px solid #dcdfe6; border-radius:4px; font-size:13px;">
+              <option value="">默认方案</option>
+            </select>
+            <button type="button" class="el-button el-button--text el-button--small" id="savePlanBtn" style="margin-left:8px;">💾 保存为方案</button>
+            <button type="button" class="el-button el-button--text el-button--small" id="managePlanBtn">⚙ 管理</button>
+          </span>
+        </div>
         <div class="row">
           <div class="col col-8 col-md-12">
             <div id="uploadArea"></div>
@@ -86,6 +96,15 @@
           </div>
         </div>
       </section>
+
+      <!-- 文件列表与元信息 -->
+      <section id="fileListSection" class="hidden" style="margin-top:20px;"></section>
+
+      <!-- 列映射确认 -->
+      <section id="mappingSection" class="hidden" style="margin-top:20px;"></section>
+
+      <!-- 异常摘要 -->
+      <section id="anomalyBanner" class="hidden" style="margin-top:16px;"></section>
 
       <!-- 数据预览 -->
       <section id="dataPreview" class="hidden"></section>
@@ -133,6 +152,9 @@
                 <div class="el-tabs__item" data-tab="deptAmount">💰 部门金额</div>
                 <div class="el-tabs__item" data-tab="deptQuantity">📦 部门数量</div>
                 <div class="el-tabs__item" data-tab="category">📋 物品分类</div>
+                <div class="el-tabs__item" data-tab="batchCompare">🔀 多批次对比</div>
+                <div class="el-tabs__item" data-tab="budget">💹 预算占用</div>
+                <div class="el-tabs__item" data-tab="anomalies">⚠️ 异常复核</div>
               </div>
             </div>
           </div>
@@ -275,6 +297,97 @@
                 </div>
               </div>
             </div>
+
+            <!-- 多批次对比面板 -->
+            <div class="el-tab-pane" id="pane-batchCompare">
+              <div class="section-card">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    多批次采购金额对比
+                    <select id="batchGroupBy" style="margin-left:12px; height:30px; padding:0 8px; border:1px solid #dcdfe6; border-radius:4px; font-size:13px;">
+                      <option value="source">按来源标签</option>
+                      <option value="batchNote">按批次备注</option>
+                      <option value="dataVersion">按数据版本</option>
+                      <option value="fileId">按文件</option>
+                      <option value="month">按月份</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div class="chart-container chart-container--large" id="batchCompareBar"></div>
+                </div>
+              </div>
+              <div class="section-card mt-lg">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    批次明细
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div id="batchCompareTable"></div>
+                </div>
+              </div>
+              <div class="section-card mt-lg">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    部门-批次金额矩阵
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div id="batchMatrixTable"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 预算占用面板 -->
+            <div class="el-tab-pane" id="pane-budget">
+              <div class="section-card">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    部门预算占用情况
+                  </div>
+                  <div style="display:flex; gap:8px; align-items:center;">
+                    <label style="font-size:13px; color:#909399;">预警阈值</label>
+                    <input type="number" id="budgetWarning" value="80" min="0" max="100" style="width:60px; height:30px; padding:0 6px; border:1px solid #dcdfe6; border-radius:4px;">
+                    <label style="font-size:13px; color:#909399;">%</label>
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div class="chart-container chart-container--large" id="budgetBar"></div>
+                </div>
+              </div>
+              <div class="section-card mt-lg">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    部门预算设置与占用明细
+                    <button type="button" class="el-button el-button--primary el-button--small" id="applyBudgetBtn" style="margin-left:12px;">应用预算</button>
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div id="budgetTable"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 异常复核面板 -->
+            <div class="el-tab-pane" id="pane-anomalies">
+              <div class="section-card">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    异常记录复核
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div id="anomalyTable"></div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -398,10 +511,15 @@
   <script src="js/utils/message.js"></script>
   <script src="js/utils/excel.js"></script>
   <script src="js/utils/chart.js"></script>
+  <script src="js/utils/dataContract.js"></script>
   <script src="js/components/modal.js"></script>
   <script src="js/components/upload.js"></script>
   <script src="js/components/loading.js"></script>
   <script src="js/components/table.js"></script>
+  <script src="js/modules/columnMapper.js"></script>
+  <script src="js/modules/dataValidator.js"></script>
+  <script src="js/modules/analysisPlan.js"></script>
+  <script src="js/modules/multiFileImport.js"></script>
   <script src="js/modules/statistics.js"></script>
   <script src="js/modules/export.js"></script>
   <script src="js/app.js"></script>
