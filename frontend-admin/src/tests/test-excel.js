@@ -66,6 +66,63 @@ function registerExcelTests(testRunner) {
   });
 
   // ========================
+  // 测试：真实台账表头识别（标题行/统计日期/空白行混排）
+  // ========================
+
+  testRunner.test('cleanData - 应跳过标题行与统计日期行定位真表头', () => {
+    const handler = new ExcelHandler();
+    const rawData = [
+      ['年度办公用品采购汇总单', '', '', ''],   // 标题行（单格长文本）
+      ['统计日期', '2024-12-18', '', ''],        // 统计信息行（2非空，但应被排除）
+      ['', '', '', ''],                          // 空白行
+      ['部门', '物品名称', '数量', '金额'],       // 真表头
+      ['人事部', '打印纸', 10, 850],
+      ['财务部', '计算器', 5, 340]
+    ];
+    const rows = handler.cleanData(rawData);
+    Assert.deepEqual(handler.headers, ['部门', '物品名称', '数量', '金额'], '应定位到真表头');
+    Assert.equal(rows.length, 2, '应只保留2条数据行');
+  });
+
+  testRunner.test('cleanData - "统计日期"两列行不应被误判为表头', () => {
+    const handler = new ExcelHandler();
+    const rawData = [
+      ['统计日期：2024年12月18日', ''],
+      ['部门', '金额'],
+      ['人事部', 850]
+    ];
+    handler.cleanData(rawData);
+    Assert.equal(handler.headers[0], '部门', '不应把统计日期行当表头');
+    Assert.equal(handler.headers[1], '金额');
+  });
+
+  testRunner.test('cleanData - 真实台账变体表头(使用部门/金额(元))应被识别', () => {
+    const handler = new ExcelHandler();
+    const rawData = [
+      ['办公用品领用台账', '', '', ''],
+      ['统计日期', '2024年12月', '', ''],
+      ['', '', '', ''],
+      ['使用部门', '办公用品名称', '领用数量', '金额(元)'],
+      ['研发部', '打印纸', 10, 850]
+    ];
+    const rows = handler.cleanData(rawData);
+    Assert.deepEqual(handler.headers, ['使用部门', '办公用品名称', '领用数量', '金额(元)']);
+    Assert.equal(rows.length, 1);
+  });
+
+  testRunner.test('cleanData - 无已知字段词时回退旧口径(第一个≥2非空行)', () => {
+    const handler = new ExcelHandler();
+    const rawData = [
+      ['', '', ''],
+      ['列A', '列B', '列C'],   // 无字段关键词，但≥2非空
+      ['x', 'y', 'z']
+    ];
+    const rows = handler.cleanData(rawData);
+    Assert.deepEqual(handler.headers, ['列A', '列B', '列C'], '回退到第一个≥2非空行');
+    Assert.equal(rows.length, 1);
+  });
+
+  // ========================
   // 测试：数字解析功能
   // ========================
 

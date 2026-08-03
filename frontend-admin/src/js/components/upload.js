@@ -38,7 +38,7 @@ class FileUpload {
     const files = [];
 
     // 创建上传区域HTML
-    container.innerHTML = this.createUploadHTML(id, { accept, drag });
+    container.innerHTML = this.createUploadHTML(id, { accept, drag, multiple, limit });
 
     // 获取元素
     const inputEl = container.querySelector(`#${id}_input`);
@@ -66,6 +66,7 @@ class FileUpload {
       id,
       getFiles: () => [...instance.files],
       clearFiles: () => this.clearFiles(id),
+      removeFile: (uid) => this.removeFile(instance, uid),
       submit: () => this.submit(id),
       reset: () => this.reset(id),
       destroy: () => this.destroy(id)
@@ -75,15 +76,20 @@ class FileUpload {
   /**
    * 创建上传区域HTML
    */
-  createUploadHTML(id, { accept, drag }) {
+  createUploadHTML(id, { accept, drag, multiple, limit }) {
+    // 多文件模式下的文案与 input 的 multiple 属性都要跟着切换，
+    // 否则用户以为只能传一个、或选多个只生效一个。
+    const hint = multiple
+      ? `支持一次选择多个文件${limit ? `（最多 ${limit} 个）` : ''}`
+      : '仅支持单个文件上传';
     return `
-      <input type="file" id="${id}_input" accept="${accept}" style="display: none;">
+      <input type="file" id="${id}_input" accept="${accept}"${multiple ? ' multiple' : ''} style="display: none;">
       ${drag ? `
         <div class="upload-area">
           <div class="upload-area__icon">📁</div>
           <div class="upload-area__title">将文件拖到此处，或 <em>点击上传</em></div>
           <div class="upload-area__subtitle">支持 Excel 文件格式 (.xlsx, .xls, .csv)</div>
-          <div class="upload-area__hint">仅支持单个文件上传</div>
+          <div class="upload-area__hint">${hint}</div>
         </div>
       ` : `
         <button type="button" class="el-button el-button--primary upload-btn">
@@ -265,6 +271,7 @@ class FileUpload {
   updateFileList(instance) {
     const { fileListEl, files, id } = instance;
     const dropArea = instance.container.querySelector('.upload-area');
+    const isSingle = instance.options.limit === 1;
 
     if (files.length === 0) {
       fileListEl.innerHTML = '';
@@ -272,19 +279,50 @@ class FileUpload {
       if (dropArea) {
         dropArea.style.display = '';
         dropArea.classList.remove('has-file');
+        const hint = instance.options.multiple
+          ? `支持一次选择多个文件${instance.options.limit ? `（最多 ${instance.options.limit} 个）` : ''}`
+          : '仅支持单个文件上传';
         // 恢复原始上传提示内容
         dropArea.innerHTML = `
           <div class="upload-area__icon">📁</div>
           <div class="upload-area__title">将 Excel 文件拖拽到此处</div>
           <div class="upload-area__subtitle">或点击选择文件</div>
-          <div class="upload-area__hint">支持 .xlsx, .xls, .csv 格式</div>
+          <div class="upload-area__hint">${hint}</div>
         `;
       }
       return;
     }
 
+    // 多文件模式：上传区保持可继续添加，文件在下方列表逐条展示
+    if (!isSingle) {
+      if (dropArea) {
+        dropArea.classList.remove('has-file');
+        dropArea.style.display = '';
+      }
+      fileListEl.innerHTML = files.map(f => `
+        <div class="upload-file-item" data-uid="${f.uid}"
+          style="display:flex; align-items:center; gap:8px; padding:6px 10px; margin-top:8px;
+                 border:1px solid var(--el-border-color, #dcdfe6); border-radius:4px; background:#fff;">
+          <span style="font-size:16px;">📄</span>
+          <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${this.escapeHtml(f.name)}</span>
+          <span style="color:#909399; font-size:12px;">${this.formatFileSize(f.size)}</span>
+          <button type="button" class="el-button el-button--danger el-button--small"
+            data-action="remove" data-uid="${f.uid}">移除</button>
+        </div>
+      `).join('');
+
+      // 逐条绑定移除（阻止冒泡到 dropArea 的点击选择）
+      fileListEl.querySelectorAll('[data-action="remove"]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.removeFile(instance, btn.dataset.uid);
+        });
+      });
+      return;
+    }
+
     // 单文件模式：在上传区域内显示文件信息，保持高度不变
-    if (instance.options.limit === 1 && dropArea) {
+    if (dropArea) {
       dropArea.classList.add('has-file');
       dropArea.innerHTML = `
         <div class="upload-area__icon">✅</div>
@@ -297,7 +335,7 @@ class FileUpload {
         </div>
         <div class="upload-area__hint">点击此区域可重新选择文件</div>
       `;
-      
+
       // 绑定删除事件
       const removeBtn = dropArea.querySelector('[data-action="remove"]');
       if (removeBtn) {

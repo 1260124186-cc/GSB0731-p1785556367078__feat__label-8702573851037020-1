@@ -480,6 +480,240 @@ class StatisticsModule {
     };
   }
 
+  // =========================================================================
+  // 审计台账升级：基于标准记录(StandardRecord)的分析
+  // -------------------------------------------------------------------------
+  // 说明：既有 analyze(excelHandler) 保持不变（单文件、按列索引），
+  // 这里新增 analyzeFromRecords(records) 走"合并后的标准记录"路径，
+  // 复用完全相同的四类统计口径（部门金额/部门数量/品类/月度），
+  // 从而多文件合并结果也能无缝喂给现有图表与表格渲染。
+  // =========================================================================
+
+  /**
+   * 基于标准记录执行完整分析（多文件合并后使用）。
+   * @param {Array<StandardRecord>} records
+   * @returns {Object} 与 analyze() 同结构的分析结果
+   */
+  analyzeFromRecords(records) {
+    if (!Array.isArray(records) || records.length === 0) {
+      throw new Error('没有可分析的数据');
+    }
+
+    this.departmentAmountData = this._deptAmountFromRecords(records);
+    this.departmentQuantityData = this._deptQuantityFromRecords(records);
+    this.categoryData = this._categoryFromRecords(records);
+    this.monthlyData = this._monthlyFromRecords(records);
+    const summary = this._summaryFromRecords(records);
+
+    this.analysisResult = {
+      departmentAmount: this.departmentAmountData,
+      departmentQuantity: this.departmentQuantityData,
+      categoryData: this.categoryData,
+      monthlyData: this.monthlyData,
+      summary: summary,
+      colMapping: null,   // 记录路径下列映射按文件维护，不在此处折叠
+      totalRows: records.length,
+      fromRecords: true
+    };
+    return this.analysisResult;
+  }
+
+  _num(v) {
+    if (typeof v === 'number') return Number.isNaN(v) ? 0 : v;
+    if (v == null) return 0;
+    const n = parseFloat(String(v).replace(/[,，￥$]/g, '').trim());
+    return Number.isNaN(n) ? 0 : n;
+  }
+
+  _deptAmountFromRecords(records) {
+    const map = {};
+    records.forEach(r => {
+      const dept = String(r.department || '').trim();
+      if (!dept) return;
+      if (!map[dept]) map[dept] = { amount: 0, count: 0 };
+      map[dept].amount += this._num(r.amount);
+      map[dept].count += 1;
+    });
+    const entries = Object.entries(map).map(([name, d]) => ({ name, ...d }))
+      .sort((a, b) => b.amount - a.amount);
+    const total = entries.reduce((s, e) => s + e.amount, 0);
+    return {
+      labels: entries.map(e => e.name),
+      values: entries.map(e => Math.round(e.amount * 100) / 100),
+      details: entries.map(e => ({
+        name: e.name,
+        amount: Math.round(e.amount * 100) / 100,
+        count: e.count,
+        percentage: total > 0 ? ((e.amount / total) * 100).toFixed(2) : '0.00'
+      })),
+      total: Math.round(total * 100) / 100
+    };
+  }
+
+  _deptQuantityFromRecords(records) {
+    const map = {};
+    records.forEach(r => {
+      const dept = String(r.department || '').trim();
+      if (!dept) return;
+      if (!map[dept]) map[dept] = { quantity: 0, count: 0 };
+      map[dept].quantity += this._num(r.quantity);
+      map[dept].count += 1;
+    });
+    const entries = Object.entries(map).map(([name, d]) => ({ name, ...d }))
+      .sort((a, b) => b.quantity - a.quantity);
+    const total = entries.reduce((s, e) => s + e.quantity, 0);
+    return {
+      labels: entries.map(e => e.name),
+      values: entries.map(e => e.quantity),
+      details: entries.map(e => ({
+        name: e.name,
+        quantity: e.quantity,
+        count: e.count,
+        percentage: total > 0 ? ((e.quantity / total) * 100).toFixed(2) : '0.00'
+      })),
+      total: total
+    };
+  }
+
+  _categoryFromRecords(records) {
+    const map = {};
+    records.forEach(r => {
+      const cat = String((r.category && r.category.length ? r.category : r.itemName) || '').trim();
+      if (!cat) return;
+      if (!map[cat]) map[cat] = { amount: 0, quantity: 0, count: 0 };
+      map[cat].amount += this._num(r.amount);
+      map[cat].quantity += this._num(r.quantity);
+      map[cat].count += 1;
+    });
+    const entries = Object.entries(map).map(([name, d]) => ({ name, ...d }))
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 15);
+    const total = entries.reduce((s, e) => s + e.amount, 0);
+    return {
+      labels: entries.map(e => e.name),
+      values: entries.map(e => Math.round(e.amount * 100) / 100),
+      details: entries.map(e => ({
+        name: e.name,
+        amount: Math.round(e.amount * 100) / 100,
+        quantity: e.quantity,
+        count: e.count,
+        percentage: total > 0 ? ((e.amount / total) * 100).toFixed(2) : '0.00'
+      })),
+      total: Math.round(total * 100) / 100
+    };
+  }
+
+  _monthlyFromRecords(records) {
+    const map = {};
+    records.forEach(r => {
+      const month = r.month || this.parseMonth(r.date);
+      if (!month) return;
+      if (!map[month]) map[month] = { amount: 0, count: 0 };
+      map[month].amount += this._num(r.amount);
+      map[month].count += 1;
+    });
+    const months = Object.keys(map).sort();
+    return {
+      labels: months,
+      values: months.map(m => Math.round(map[m].amount * 100) / 100),
+      details: months.map(m => ({ month: m, amount: Math.round(map[m].amount * 100) / 100, count: map[m].count }))
+    };
+  }
+
+  _summaryFromRecords(records) {
+    let totalAmount = 0, totalQuantity = 0;
+    const depts = new Set(), cats = new Set();
+    records.forEach(r => {
+      totalAmount += this._num(r.amount);
+      totalQuantity += this._num(r.quantity);
+      const d = String(r.department || '').trim();
+      if (d) depts.add(d);
+      const c = String((r.category && r.category.length ? r.category : r.itemName) || '').trim();
+      if (c) cats.add(c);
+    });
+    const totalItems = records.length;
+    return {
+      totalAmount: Math.round(totalAmount * 100) / 100,
+      totalQuantity: totalQuantity,
+      totalItems: totalItems,
+      departmentCount: depts.size,
+      categoryCount: cats.size,
+      avgAmountPerItem: totalItems > 0 ? Math.round((totalAmount / totalItems) * 100) / 100 : 0,
+      avgQuantityPerItem: totalItems > 0 ? Math.round((totalQuantity / totalItems) * 100) / 100 : 0
+    };
+  }
+
+  /**
+   * 多批次对比：按部门(维度) × 来源/批次/版本(分组) 汇总金额矩阵。
+   * @param {Array<StandardRecord>} records
+   * @param {string} groupBy 'sourceLabel' | 'batchNote' | 'dataVersion'
+   * @returns {Object} ComparisonResult.multiBatch 结构
+   */
+  compareMultiBatch(records, groupBy = 'sourceLabel') {
+    const groupSet = [];
+    const seenGroup = new Set();
+    const deptMap = {}; // dept -> { group -> amount }
+
+    records.forEach(r => {
+      const dept = String(r.department || '').trim();
+      if (!dept) return;
+      const group = String(r[groupBy] || '未标注').trim() || '未标注';
+      if (!seenGroup.has(group)) { seenGroup.add(group); groupSet.push(group); }
+      if (!deptMap[dept]) deptMap[dept] = {};
+      deptMap[dept][group] = (deptMap[dept][group] || 0) + this._num(r.amount);
+    });
+
+    const rows = Object.keys(deptMap).map(dept => {
+      const values = groupSet.map(g => Math.round((deptMap[dept][g] || 0) * 100) / 100);
+      const total = values.reduce((a, b) => a + b, 0);
+      return { name: dept, values, total: Math.round(total * 100) / 100 };
+    }).sort((a, b) => b.total - a.total);
+
+    return { dimension: 'department', groupBy, groups: groupSet, rows };
+  }
+
+  /**
+   * 部门预算占用提醒。
+   * @param {Array<StandardRecord>} records
+   * @param {Object} budgets { 部门: 预算金额 }
+   * @param {number} threshold 预警阈值(0~1)，达到即预警
+   * @returns {Object} ComparisonResult.budget 结构
+   */
+  analyzeBudget(records, budgets = {}, threshold = 0.8) {
+    const used = {};
+    records.forEach(r => {
+      const dept = String(r.department || '').trim();
+      if (!dept) return;
+      used[dept] = (used[dept] || 0) + this._num(r.amount);
+    });
+
+    // 覆盖：有预算的部门 + 有支出但可能没预算的部门
+    const depts = new Set([...Object.keys(budgets), ...Object.keys(used)]);
+    const items = [];
+    depts.forEach(dept => {
+      const spent = Math.round((used[dept] || 0) * 100) / 100;
+      const budget = budgets[dept] != null ? this._num(budgets[dept]) : null;
+      let usageRatio = null;
+      let status = 'no_budget';
+      if (budget != null && budget > 0) {
+        usageRatio = spent / budget;
+        if (usageRatio > 1) status = 'over';         // 超支
+        else if (usageRatio >= threshold) status = 'warn'; // 接近预算
+        else status = 'ok';
+      }
+      items.push({
+        department: dept,
+        used: spent,
+        budget: budget,
+        usageRatio: usageRatio != null ? Math.round(usageRatio * 10000) / 10000 : null,
+        status
+      });
+    });
+
+    items.sort((a, b) => (b.usageRatio || 0) - (a.usageRatio || 0));
+    return { threshold, items };
+  }
+
   /**
    * 重置分析结果
    */

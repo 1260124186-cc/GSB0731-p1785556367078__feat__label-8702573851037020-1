@@ -66,7 +66,7 @@
 
       <!-- 操作面板 -->
       <section class="action-panel">
-        <div class="action-panel__title">上传采购数据文件</div>
+        <div class="action-panel__title">上传采购数据文件（支持多份、多批次、列名不完全一致）</div>
         <div class="row">
           <div class="col col-8 col-md-12">
             <div id="uploadArea"></div>
@@ -77,7 +77,7 @@
                 📊 开始统计分析
               </button>
               <button type="button" class="el-button el-button--success el-button--large" id="exportBtn" disabled>
-                📥 导出统计结果
+                📥 导出结果包
               </button>
               <button type="button" class="el-button el-button--large" id="resetBtn">
                 🔄 重新上传
@@ -86,6 +86,27 @@
           </div>
         </div>
       </section>
+
+      <!-- 已导入文件与分析方案（审计台账升级） -->
+      <section id="ingestPanel" class="section-card hidden" style="margin-bottom: 16px;">
+        <div class="section-header">
+          <div class="section-title">
+            <span class="section-title__icon"></span>
+            已导入文件（来源 / 时间范围 / 批次 / 版本 / 列映射）
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <select id="profileSelect" class="el-input__inner" style="width: 200px; height: 32px;">
+              <option value="">— 选择分析方案复用 —</option>
+            </select>
+            <button type="button" class="el-button el-button--small" id="applyProfileBtn">应用方案</button>
+            <button type="button" class="el-button el-button--small el-button--primary" id="saveProfileBtn">保存为方案</button>
+          </div>
+        </div>
+        <div class="section-body">
+          <div id="importedFilesTable"></div>
+        </div>
+      </section>
+
 
       <!-- 数据预览 -->
       <section id="dataPreview" class="hidden"></section>
@@ -133,6 +154,9 @@
                 <div class="el-tabs__item" data-tab="deptAmount">💰 部门金额</div>
                 <div class="el-tabs__item" data-tab="deptQuantity">📦 部门数量</div>
                 <div class="el-tabs__item" data-tab="category">📋 物品分类</div>
+                <div class="el-tabs__item" data-tab="multiBatch">🔀 多批次对比</div>
+                <div class="el-tabs__item" data-tab="budget">🎯 预算占用</div>
+                <div class="el-tabs__item" data-tab="anomaly">⚠️ 异常复核</div>
               </div>
             </div>
           </div>
@@ -275,6 +299,73 @@
                 </div>
               </div>
             </div>
+
+            <!-- 多批次对比面板 -->
+            <div class="el-tab-pane" id="pane-multiBatch">
+              <div class="section-card">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    多批次对比（各部门按来源/批次的金额对比）
+                  </div>
+                  <div>
+                    <select id="multiBatchGroupBy" class="el-input__inner" style="width: 160px; height: 32px;">
+                      <option value="sourceLabel">按来源标签</option>
+                      <option value="batchNote">按批次备注</option>
+                      <option value="dataVersion">按数据版本</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div class="chart-container chart-container--large" id="multiBatchChart"></div>
+                </div>
+              </div>
+              <div class="section-card mt-lg">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    多批次对比明细
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div id="multiBatchTable"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 部门预算占用面板 -->
+            <div class="el-tab-pane" id="pane-budget">
+              <div class="section-card">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    部门预算占用提醒
+                  </div>
+                  <div>
+                    <button type="button" class="el-button el-button--small el-button--primary" id="setBudgetBtn">设置部门预算</button>
+                  </div>
+                </div>
+                <div class="section-body">
+                  <div id="budgetTable"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 异常复核面板 -->
+            <div class="el-tab-pane" id="pane-anomaly">
+              <div class="section-card">
+                <div class="section-header">
+                  <div class="section-title">
+                    <span class="section-title__icon"></span>
+                    异常检查结果（供复核）
+                  </div>
+                  <div id="anomalySummary" style="font-size: 13px; color: #909399;"></div>
+                </div>
+                <div class="section-body">
+                  <div id="anomalyTable"></div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -402,6 +493,11 @@
   <script src="js/components/upload.js"></script>
   <script src="js/components/loading.js"></script>
   <script src="js/components/table.js"></script>
+  <script src="js/modules/datacontract.js"></script>
+  <script src="js/modules/columnmapper.js"></script>
+  <script src="js/modules/ingest.js"></script>
+  <script src="js/modules/anomaly.js"></script>
+  <script src="js/modules/profile.js"></script>
   <script src="js/modules/statistics.js"></script>
   <script src="js/modules/export.js"></script>
   <script src="js/app.js"></script>

@@ -78,21 +78,13 @@ class ExcelHandler {
    */
   cleanData(data) {
     if (!data || data.length === 0) return [];
-    
-    // 找到表头行（第一个非空行）
-    let headerIndex = 0;
-    for (let i = 0; i < data.length; i++) {
-      const row = data[i];
-      if (row && row.some(cell => cell !== '' && cell !== null && cell !== undefined)) {
-        // 检查是否是有效的表头行（包含多个非空单元格）
-        const nonEmptyCells = row.filter(cell => cell !== '' && cell !== null && cell !== undefined);
-        if (nonEmptyCells.length >= 2) {
-          headerIndex = i;
-          break;
-        }
-      }
-    }
-    
+
+    // 识别表头行：真实台账常见"标题行 + 统计日期行 + 空白行 + 真表头"混排，
+    // 仅取"第一个≥2非空的行"会把"统计日期,2024-12-18"这类两列行误判成表头。
+    // 因此改为：在前若干行里按"像字段名的单元格数量"打分，取分最高者；
+    // 没有任何行命中已知字段词时，回退旧口径（第一个≥2非空行），保证向后兼容。
+    const headerIndex = this._detectHeaderRow(data);
+
     // 提取表头
     this.headers = data[headerIndex].map((header, index) => {
       return header || `列${index + 1}`;
@@ -109,6 +101,65 @@ class ExcelHandler {
     }
     
     return cleanedRows;
+  }
+
+  /**
+   * 探测表头行下标。
+   * 打分策略：某行里"像已知字段名"的单元格越多，越可能是表头；
+   * 同分时取更靠前、非空单元格更多的行。
+   * 全表都不含已知字段词时，回退到"第一个≥2非空单元格的行"。
+   * @param {Array} data 原始二维数组
+   * @returns {number} 表头行下标
+   */
+  _detectHeaderRow(data) {
+    // 已知字段关键词（与 columnmapper 的口径保持一致，含真实台账别名）
+    const KEYWORDS = [
+      '部门', '科室', '物品', '品名', '名称', '用品', '货物', '项目',
+      '数量', '单价', '价格', '金额', '合计', '总价', '价税',
+      '日期', '时间', '类别', '分类', '品类', '单位', '规格', '型号'
+    ];
+    // 明显是"标题/统计信息"而非表头的行特征词
+    const TITLE_HINTS = ['汇总单', '统计日期', '统计时间', '制表', '填报', '说明', '备注：'];
+
+    const scoreRow = (row) => {
+      if (!row) return { score: -1, nonEmpty: 0 };
+      const cells = row.map(c => (c == null ? '' : String(c).trim()));
+      const nonEmpty = cells.filter(c => c !== '').length;
+      if (nonEmpty < 2) return { score: -1, nonEmpty };
+      // 命中字段关键词的单元格数
+      let hits = 0;
+      let titleLike = 0;
+      cells.forEach(c => {
+        if (!c) return;
+        if (KEYWORDS.some(k => c.includes(k))) hits++;
+        if (TITLE_HINTS.some(t => c.includes(t))) titleLike++;
+      });
+      // 表头行通常多个短字段名；标题行往往单格长文本或含"统计日期"等
+      let score = hits;
+      if (titleLike > 0) score -= 2;
+      return { score, nonEmpty };
+    };
+
+    // 只在前 30 行内找表头，避免超大表全表扫描
+    const limit = Math.min(data.length, 30);
+    let best = { index: -1, score: 0, nonEmpty: 0 };
+    for (let i = 0; i < limit; i++) {
+      const { score, nonEmpty } = scoreRow(data[i]);
+      // 至少命中 2 个字段词才认定为"像表头"
+      if (score >= 2 && (score > best.score || (score === best.score && nonEmpty > best.nonEmpty))) {
+        best = { index: i, score, nonEmpty };
+      }
+    }
+    if (best.index !== -1) return best.index;
+
+    // 回退：旧口径——第一个≥2非空单元格的行
+    for (let i = 0; i < data.length; i++) {
+      const row = data[i];
+      if (row && row.filter(c => c !== '' && c !== null && c !== undefined).length >= 2) {
+        return i;
+      }
+    }
+    return 0;
   }
 
   /**
